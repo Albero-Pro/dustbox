@@ -271,7 +271,7 @@ select.sel { min-height: 36px; border-radius: 9px; border: 1px solid var(--cap-e
   'use strict';
 
   const SP = (window.SP = window.SP || {});
-  SP.VERSION = '0.2.0';
+  SP.VERSION = '0.2.1';
 
   // ---------- Konstanten -------------------------------------------------
   SP.C = {
@@ -1354,6 +1354,7 @@ select.sel { min-height: 36px; border-radius: 9px; border: 1px solid var(--cap-e
   }
 
   let tap = null, mode = null, stream = null, target = null, meterRaf = 0, t0 = 0;
+  function setSession(type) { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) {} }
 
   function meter() {
     if (!tap) return;
@@ -1368,14 +1369,31 @@ select.sel { min-height: 36px; border-radius: 9px; border: 1px solid var(--cap-e
     async startInput() {
       const ctx = SP.audio.ensure();
       if (!this.canUseInput()) return SP.toast('Kein Audio-Eingang verfügbar');
+      if (SP.host === 'artifact') return SP.toast('Mikro nur in der gehosteten Version (siehe Anleitung)');
+      // iOS: Im Modus 'playback' ist keine Aufnahme erlaubt → für die Dauer
+      // der Aufnahme auf 'play-and-record' umschalten, danach zurück.
+      setSession('play-and-record');
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 },
-        });
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+          });
+        } catch (e) {
+          if (e && e.name === 'NotAllowedError') throw e;
+          stream = await navigator.mediaDevices.getUserMedia({ audio: true }); // Fallback ohne Wünsche
+        }
       } catch (e) {
-        SP.toast(SP.host === 'artifact' ? 'Mikro nur in der gehosteten Version (siehe Anleitung)' : 'Mikrofon-Zugriff verweigert');
+        setSession('playback');
+        const n = e && e.name;
+        console.warn('getUserMedia', e);
+        SP.toast(n === 'NotAllowedError' ? 'Mikro gesperrt · iPad-Einstellungen › Apps › Safari › Mikrofon'
+          : n === 'NotFoundError' ? 'Kein Mikrofon/Interface gefunden'
+          : n === 'NotReadableError' ? 'Mikro wird von anderer App benutzt'
+          : n === 'SecurityError' ? 'Mikro nur über https:// möglich'
+          : 'Mikro-Fehler: ' + (n || e));
         return;
       }
+      if (ctx.state !== 'running') await ctx.resume().catch(() => {});
       const src = ctx.createMediaStreamSource(stream);
       this._begin(new Tap(ctx, src), 'input');
     },
@@ -1396,7 +1414,7 @@ select.sel { min-height: 36px; border-radius: 9px; border: 1px solid var(--cap-e
       cancelAnimationFrame(meterRaf);
       const chs = tap.finish(), sr = SP.audio.ctx.sampleRate, m = mode, [b, p] = target;
       tap = null; mode = null;
-      if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
+      if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; setSession('playback'); }
       SP.bus.emit('rec:state', { mode: null });
       if (chs[0].length < sr * 0.05) return SP.toast('Aufnahme zu kurz');
       SP.history.snapshot(m === 'input' ? 'Sampling' : 'Resample');

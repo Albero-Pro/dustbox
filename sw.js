@@ -1,6 +1,6 @@
 // DUSTBOX Service Worker: macht die App offline nutzbar.
 // Bei jedem Release CACHE-Version hochzählen, damit iPads das Update holen.
-const CACHE = 'dustbox-v0.2.0';
+const CACHE = 'dustbox-v0.2.1';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
