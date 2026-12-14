@@ -1,0 +1,10 @@
+{
+  "name": "DUSTBOX Sampler",
+  "short_name": "DUSTBOX",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#aed2ea",
+  "theme_color": "#aed2ea",
+  "icons": [{ "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }]
+}

@@ -1,0 +1,2697 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="DUSTBOX">
+<meta name="theme-color" content="#aed2ea">
+<title>DUSTBOX Sampler</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-512.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;800&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ein Instrument, kein Dashboard – hell, griffig, freundlich, auch im Tageslicht lesbar
+   IDEA: ein Hardware-Sampler mit hellblauem Gehäuse, Kunststoff-Tasten und Gummi-Pads
+   PICTURE: das 4×4-Pad-Feld aus dunklem Gummi auf hellblauem Gehäuse, LED-Kanten je Bus
+   COLOUR: Eisblau-Gehäuse, weiße Tastenkappen, graphitfarbene Pads, OLED-Mint;
+           BUS 1 Petrol, BUS 2 Magenta, REC Signalrot
+   TYPE: Archivo für Beschriftung, Share Tech Mono nur im Display
+   LAYOUT: links Display+Transport, Mitte Pads, rechts FX-Busse, unten Editor-Schublade
+
+   Themes: Alle Farben hängen an den Variablen in :root. Für ein neues Theme
+   reicht ein zweiter Variablenblock (z. B. :root[data-skin=dark]). */
+:root {
+  color-scheme: light;
+  /* Gehäuse */
+  --body: #aed2ea; --body-lo: #93bddb; --panel: #c6e0f1; --panel-lo: #b5d4ea;
+  --edge: #87abc4; --edge-lo: #6f94ae;
+  --ink: #13212c; --mute: #4b6477;
+  /* Tastenkappen */
+  --cap: #f7fafc; --cap-lo: #d9e4ec; --cap-edge: #8fa9bc; --cap-side: #7895aa;
+  --cap-on: #e6eef4; --cap-dark: #22313d; --cap-dark-lo: #16212a;
+  /* Pads (Gummi) */
+  --pad: #2b3038; --pad-top: #39404a; --pad-lo: #21252c; --pad-side: #0d1014; --pad-hi: #4a525e;
+  --pad-ink: #e8edf1; --pad-mute: #8d97a3;
+  /* Display */
+  --oled: #0b0d0c; --oled-ink: #bff5dc; --oled-dim: #4f7a68;
+  /* Signal */
+  --b0: #f2efe8; --b1: #12a594; --b2: #e23d82; --rec: #ef3b2d; --play: #2fbf4a; --warn: #d99a00;
+  --r: 14px;
+  --font: 'Archivo', system-ui, -apple-system, 'Helvetica Neue', sans-serif;
+  --mono: 'Share Tech Mono', ui-monospace, Menlo, monospace;
+}
+* { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; height: 100dvh; background: var(--body-lo); color: var(--ink); font: 15px/1.4 var(--font); overflow: hidden; }
+body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+button, select, input { font: inherit; color: inherit; }
+.boot { display: grid; place-items: center; height: 100vh; font-family: var(--mono); color: var(--ink); }
+
+/* ---------- Gehäuse ---------- */
+#app { height: 100%; }
+.dev {
+  height: 100%; display: grid; gap: 12px; padding: 12px;
+  grid-template-columns: minmax(250px, 300px) minmax(0, 1fr) minmax(250px, 300px);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas: "left pads right" "drawer drawer drawer";
+  background:
+    radial-gradient(130% 90% at 50% -10%, #d3e9f7 0%, var(--body) 45%, var(--body-lo) 100%);
+}
+.dev.drawer-open { grid-template-rows: minmax(0, 1fr) minmax(230px, 36%); }
+.left { grid-area: left; } .pads { grid-area: pads; } .right { grid-area: right; } .drawer { grid-area: drawer; }
+.col { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; overflow-x: hidden; padding-bottom: 4px; }
+/* Paneele: leicht eingelassen ins Gehäuse */
+.card {
+  background: linear-gradient(180deg, var(--panel), var(--panel-lo)); border: 1px solid var(--edge);
+  border-radius: var(--r); padding: 10px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.7), inset 0 -1px 0 rgba(0,40,70,.08), 0 1px 2px rgba(20,50,80,.12);
+}
+.lbl { font-size: 11px; font-weight: 700; color: var(--mute); letter-spacing: .02em; }
+.row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.grow { flex: 1; }
+
+/* ---------- OLED ---------- */
+.oled {
+  background: var(--oled); border-radius: 10px; padding: 10px 12px; font-family: var(--mono); color: var(--oled-ink);
+  border: 3px solid #1d2a33; min-height: 112px; display: flex; flex-direction: column; gap: 2px;
+  box-shadow: inset 0 0 18px rgba(80,255,180,.07), inset 0 2px 6px rgba(0,0,0,.8), 0 1px 0 rgba(255,255,255,.7);
+}
+.oled .big { font-size: 22px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.oled .sm { font-size: 14px; color: var(--oled-dim); display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; }
+.oled .sm b { color: var(--oled-ink); font-weight: 400; }
+.oled .msg { font-size: 14px; min-height: 20px; color: var(--oled-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.oled .meter { height: 6px; background: #13201b; border-radius: 3px; overflow: hidden; margin-top: 4px; }
+.oled .meter i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--oled-ink) 70%, #ffcf4d 85%, var(--rec)); }
+
+/* ---------- Tasten (Kunststoffkappen mit Seitenwand) ---------- */
+.btn {
+  --side: var(--cap-side);
+  min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--cap-edge);
+  background: linear-gradient(180deg, var(--cap) 0%, #eef3f7 45%, var(--cap-lo) 100%);
+  color: var(--ink); font-weight: 700; font-size: 13px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; touch-action: manipulation;
+  position: relative; top: 0; margin-bottom: 3px;
+  box-shadow: 0 3px 0 var(--side), 0 4px 7px rgba(20,45,70,.28), inset 0 1px 0 #fff, inset 0 -2px 3px rgba(60,90,115,.12);
+  transition: top .05s, box-shadow .05s;
+}
+.btn:active { top: 3px; box-shadow: 0 0 0 var(--side), 0 1px 2px rgba(20,45,70,.3), inset 0 2px 4px rgba(40,70,95,.22); }
+.btn:focus-visible, .pad:focus-visible, .knob:focus-visible { outline: 3px solid #1d6fd1; outline-offset: 2px; }
+.btn.sm { min-height: 36px; padding: 0 9px; font-size: 12px; border-radius: 9px; }
+.left .btn.rec:not(.sm) { flex: 1; }
+/* eingerastet (an) */
+.btn.on { background: linear-gradient(180deg, #e2ebf2, var(--cap-on) 50%, #d1dde6); top: 1px; box-shadow: 0 2px 0 var(--side), 0 2px 4px rgba(20,45,70,.22), inset 0 1px 3px rgba(40,70,95,.18); }
+.btn .led { width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #9aa7b1, #5d6a74); box-shadow: inset 0 0 2px rgba(0,0,0,.5), 0 1px 0 #fff; }
+.btn.on .led { background: radial-gradient(circle at 35% 35%, #fff, var(--c, var(--play)) 55%); box-shadow: 0 0 8px var(--c, var(--play)), 0 0 2px var(--c, var(--play)); }
+.btn.rec .led { --c: var(--rec); }
+.btn.rec.on { animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { filter: brightness(.85); } }
+.btn[disabled] { opacity: .45; pointer-events: none; }
+.btn.wide { flex: 1; }
+/* Segment-Schalter: eine Tastenreihe */
+.seg { display: flex; border-radius: 10px; gap: 0; padding-bottom: 3px; }
+.seg .btn { border-radius: 0; flex: 1; min-width: 0; padding: 0 7px; margin-bottom: 0; border-left-width: 0; }
+.seg .btn:first-child { border-radius: 9px 0 0 9px; border-left-width: 1px; }
+.seg .btn:last-child { border-radius: 0 9px 9px 0; }
+.seg .btn.on { background: linear-gradient(180deg, #2b3b48, var(--cap-dark) 50%, var(--cap-dark-lo)); color: #fff; border-color: #0f171e; --side: #0b1115; }
+.transport { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+.banks { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; }
+.banks .btn { font-size: 15px; }
+.banks .btn.has::after { content: ''; position: absolute; top: 5px; right: 6px; width: 5px; height: 5px; border-radius: 50%; background: var(--mute); }
+.banks .btn.on { background: linear-gradient(180deg, #2b3b48, var(--cap-dark) 50%, var(--cap-dark-lo)); color: #fff; border-color: #0f171e; --side: #0b1115; }
+.banks .btn.on.has::after { background: var(--oled-ink); }
+
+/* ---------- Pads (Gummi, tief) ---------- */
+.pads { display: grid; place-items: center; min-height: 0; }
+.padgrid {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(9px, 1.4vw, 15px);
+  width: min(100%, calc(100dvh - 140px)); aspect-ratio: 1; max-height: 100%;
+  padding: clamp(8px, 1.2vw, 14px); border-radius: 20px;
+  background: linear-gradient(180deg, #8fb6d2, #a3c8e2);
+  box-shadow: inset 0 3px 8px rgba(20,50,80,.35), inset 0 -1px 0 rgba(255,255,255,.6);
+}
+.dev.drawer-open .padgrid { width: min(100%, calc(64dvh - 60px)); }
+.pad {
+  position: relative; border-radius: 14px; border: 0; color: var(--pad-ink);
+  background: radial-gradient(120% 90% at 30% 15%, var(--pad-top), var(--pad) 55%, var(--pad-lo));
+  box-shadow: 0 5px 0 var(--pad-side), 0 8px 14px rgba(10,30,50,.45), inset 0 1px 0 rgba(255,255,255,.12), inset 0 -3px 6px rgba(0,0,0,.35);
+  touch-action: none; cursor: pointer; padding: 8px; text-align: left;
+  display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; --c: var(--b0);
+  top: 0; margin-bottom: 5px; transition: top .04s, box-shadow .04s;
+}
+.pad::before { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 2px transparent; transition: box-shadow .12s; pointer-events: none; }
+.pad .num { font-size: 11px; font-weight: 800; color: var(--pad-mute); }
+.pad .nm { font-size: 12px; font-weight: 700; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+.pad .bar { height: 4px; border-radius: 2px; background: var(--c); opacity: .3; }
+.pad.empty .nm { color: #6a7480; }
+.pad.empty .bar { opacity: .08; }
+.pad.b1 { --c: #3fe0cd; } .pad.b2 { --c: #ff6aa8; }
+.pad.sel::before { box-shadow: inset 0 0 0 2px #fff, 0 0 0 0 transparent; }
+.pad.lit {
+  top: 4px; background: radial-gradient(120% 90% at 30% 15%, #56606d, var(--pad-hi) 55%, #39414b);
+  box-shadow: 0 1px 0 var(--pad-side), 0 0 22px color-mix(in srgb, var(--c) 55%, transparent), inset 0 1px 0 rgba(255,255,255,.14), inset 0 -2px 4px rgba(0,0,0,.3);
+}
+.pad.lit .bar { opacity: 1; box-shadow: 0 0 10px var(--c); }
+.pad .tags { position: absolute; top: 7px; right: 8px; font-size: 10px; font-weight: 800; color: var(--pad-mute); display: flex; gap: 4px; }
+
+/* ---------- Knobs ---------- */
+.knobs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.knobs.k6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.knob { display: flex; flex-direction: column; align-items: center; gap: 2px; touch-action: none; cursor: ns-resize; padding: 2px 0; border-radius: 8px; }
+.knob svg { width: 48px; height: 48px; max-width: 100%; overflow: visible; filter: drop-shadow(0 2px 2px rgba(20,45,70,.35)); }
+.knob .trk { stroke: #8eabc0; }
+.knob .va { stroke: var(--c, var(--ink)); }
+.knob .cap { fill: #dfe8ef; stroke: #7f9cb1; stroke-width: 1; }
+.knob .cap-hi { fill: #f8fbfd; }
+.knob .ptr { stroke: var(--ink); }
+.knob .v { font-family: var(--mono); font-size: 12px; color: var(--ink); white-space: nowrap; }
+.knob .n { font-size: 11px; font-weight: 700; color: var(--mute); }
+.knob.active .v { color: #0d6c62; }
+
+/* ---------- FX-Busse ---------- */
+.bus { --c: var(--b1); }
+.bus.b2 { --c: var(--b2); }
+.bus h3 { margin: 0; font-size: 13px; font-weight: 800; display: flex; align-items: center; gap: 7px; }
+.bus h3 .bn { font-size: 10px; font-weight: 800; color: var(--c); letter-spacing: .04em; }
+.bus h3 .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: radial-gradient(circle at 35% 35%, #fff, var(--c) 60%); box-shadow: 0 0 8px var(--c); }
+.fxsel { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0 6px; }
+.fxsel .btn { min-height: 30px; font-size: 10.5px; padding: 0 3px; letter-spacing: .01em; }
+.fxsel .btn.on { background: linear-gradient(180deg, color-mix(in srgb, var(--c) 70%, #fff), var(--c)); color: #fff; border-color: color-mix(in srgb, var(--c) 70%, #000); --side: color-mix(in srgb, var(--c) 55%, #000); text-shadow: 0 1px 1px rgba(0,0,0,.3); }
+
+/* ---------- Schublade ---------- */
+.drawer {
+  background: linear-gradient(180deg, var(--panel), var(--panel-lo)); border: 1px solid var(--edge); border-radius: var(--r);
+  display: flex; flex-direction: column; min-height: 0;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 1px 2px rgba(20,50,80,.12);
+}
+.tabs { display: flex; gap: 6px; padding: 7px 8px 4px; border-bottom: 1px solid var(--edge); align-items: center; }
+.tabs .btn { min-height: 38px; }
+.tabs .btn.on { background: linear-gradient(180deg, #2b3b48, var(--cap-dark) 50%, var(--cap-dark-lo)); color: #fff; border-color: #0f171e; --side: #0b1115; }
+.tabbody { flex: 1; overflow: auto; padding: 10px 12px; min-height: 0; }
+.dev:not(.drawer-open) .tabbody { display: none; }
+.dev:not(.drawer-open) .tabs { border-bottom: 0; }
+
+/* Editor */
+.ed { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 12px; }
+.wave { position: relative; height: 150px; background: var(--oled); border-radius: 10px; border: 3px solid #1d2a33; touch-action: none; overflow: hidden; box-shadow: inset 0 2px 6px rgba(0,0,0,.8), 0 1px 0 rgba(255,255,255,.7); }
+.wave canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.wave .empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--oled-dim); font-family: var(--mono); font-size: 14px; text-align: center; padding: 10px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; align-items: center; }
+.sep { width: 1px; align-self: stretch; background: var(--edge); margin: 0 2px; }
+.hint { font-size: 12px; color: var(--mute); }
+
+/* Sequencer */
+.seqtop { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.patgrid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+.patgrid .btn { min-height: 34px; font-size: 12px; padding: 0; }
+.patgrid .btn.has::after { content: ''; position: absolute; bottom: 4px; left: 50%; width: 14px; margin-left: -7px; height: 2px; background: var(--mute); }
+.patgrid .btn.on { background: linear-gradient(180deg, #2b3b48, var(--cap-dark) 50%, var(--cap-dark-lo)); color: #fff; border-color: #0f171e; --side: #0b1115; }
+.patgrid .btn.on.has::after { background: var(--oled-ink); }
+.steps { display: grid; grid-template-columns: 112px repeat(16, minmax(0, 1fr)); gap: 4px; align-items: stretch; margin-top: 10px; }
+.steps .rl { font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 6px; padding: 0 6px; min-height: 36px; border-radius: 7px; background: linear-gradient(180deg, var(--cap), var(--cap-lo)); border: 1px solid var(--cap-edge); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.steps .rl.sel { outline: 2px solid var(--ink); outline-offset: -2px; }
+.steps .st { min-height: 36px; border-radius: 7px; background: linear-gradient(180deg, #9cb9ce, #a9c5d9); border: 0; cursor: pointer; touch-action: manipulation; box-shadow: inset 0 2px 3px rgba(20,50,80,.35), 0 1px 0 rgba(255,255,255,.6); }
+.steps .st.q { background: linear-gradient(180deg, #8eaec5, #9dbcd2); }
+.steps .st.on { background: radial-gradient(circle at 40% 30%, color-mix(in srgb, var(--c, #fff) 55%, #fff), var(--c, var(--b0)) 70%); box-shadow: 0 2px 0 color-mix(in srgb, var(--c, #888) 60%, #000), 0 0 10px color-mix(in srgb, var(--c, #fff) 50%, transparent); }
+.steps .st.ph { outline: 3px solid var(--ink); outline-offset: -3px; }
+
+/* Projekt */
+.plist { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.plist .it { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: rgba(255,255,255,.55); border-radius: 9px; border: 1px solid var(--edge); }
+.plist .it.cur { border-color: var(--ink); }
+.plist .it .nm { flex: 1; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+input.txt { min-height: 44px; border-radius: 10px; border: 1px solid var(--edge-lo); background: #fbfdfe; padding: 0 12px; font-size: 16px; box-shadow: inset 0 2px 3px rgba(20,50,80,.18); }
+select.sel { min-height: 36px; border-radius: 9px; border: 1px solid var(--cap-edge); background: linear-gradient(180deg, var(--cap), var(--cap-lo)); padding: 0 8px; font-size: 13px; font-weight: 700; box-shadow: 0 2px 0 var(--cap-side); }
+.note { font-size: 13px; color: var(--mute); max-width: 70ch; }
+.note b { color: var(--ink); }
+.cols2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.confirm { display: inline-flex; gap: 6px; align-items: center; }
+
+.drop { position: fixed; inset: 0; background: rgba(10,25,40,.8); display: none; place-items: center; z-index: 50; font-family: var(--mono); color: var(--oled-ink); font-size: 22px; border: 3px dashed var(--oled-ink); }
+.drop.on { display: grid; }
+.hidden { display: none !important; }
+
+/* ---------- Hochformat / schmal ---------- */
+@media (max-width: 1000px), (orientation: portrait) {
+  html, body { overflow: auto; height: auto; }
+  .dev { height: auto; min-height: 100%; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto auto; grid-template-areas: "left left" "pads pads" "right right" "drawer drawer"; }
+  .dev.drawer-open { grid-template-rows: auto auto auto auto; }
+  .left { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; overflow: visible; }
+  .left > :nth-child(3) { grid-column: 1 / -1; }
+  .left .banks { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+  .right { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); overflow: visible; }
+  .padgrid, .dev.drawer-open .padgrid { width: min(100%, 720px); }
+  .drawer .tabbody { max-height: none; }
+  .ed { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .left, .right { grid-template-columns: minmax(0, 1fr); }
+  .left .banks { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .steps { grid-template-columns: 70px repeat(16, minmax(0, 1fr)); gap: 2px; }
+  .steps .st { min-height: 30px; }
+  .knobs.k6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) { .btn.rec.on { animation: none; } .pad.lit { top: 0; } .btn, .pad { transition: none; } }
+
+</style>
+</head>
+<body>
+<div id="app"><div class="boot">DUSTBOX lädt …</div></div>
+<script>
+/* ---- js/00-core.js ---- */
+/* =====================================================================
+ * DUSTBOX – Core
+ * Globaler Namespace, Event-Bus, Registries, Projekt-State, Undo.
+ * Jede weitere Datei hängt sich an window.SP an. Keine Abhängigkeiten.
+ * ===================================================================== */
+(function () {
+  'use strict';
+
+  const SP = (window.SP = window.SP || {});
+  SP.VERSION = '0.2.0';
+
+  // ---------- Konstanten -------------------------------------------------
+  SP.C = {
+    BANKS: 10,                 // A–J wie beim MK2
+    PADS: 16,
+    BUSES: 2,                  // Bus 1 + Bus 2 (Pad-FX-Busse, in Serie)
+    BUS_GROUPS: ['tone', 'time'], // BUS 1 = Klang/Dynamik, BUS 2 = Zeit/Modulation
+    BUS_NAMES: ['KLANG', 'ZEIT'],
+    PATTERNS: 16,
+    PPQN: 96,                  // Ticks pro Viertel
+    STEP: 24,                  // Ticks pro 16tel
+    BANK_NAMES: 'ABCDEFGHIJ'.split(''),
+  };
+
+  // ---------- Host-Erkennung ---------------------------------------------
+  // 'artifact' = läuft im Claude-Artifact-Rahmen (kein Mikro, Download via Capability)
+  // 'web'      = normal gehostet (GitHub Pages, lokal) → alles verfügbar
+  SP.host = (window.claude && typeof window.claude.use === 'function') ? 'artifact' : 'web';
+
+  // ---------- Utilities --------------------------------------------------
+  SP.util = {
+    clamp: (v, a, b) => Math.min(b, Math.max(a, v)),
+    uid: () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4),
+    semisToRate: (s) => Math.pow(2, s / 12),
+    dbToGain: (db) => Math.pow(10, db / 20),
+    deepClone: (o) => JSON.parse(JSON.stringify(o)),
+    debounce(fn, ms) {
+      let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); };
+    },
+    esc: (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
+    padLabel: (bank, pad) => SP.C.BANK_NAMES[bank] + String(pad + 1).padStart(2, '0'),
+  };
+
+  // ---------- Event-Bus --------------------------------------------------
+  // SP.bus.on('pad:trigger', fn) / SP.bus.emit('pad:trigger', data)
+  const listeners = {};
+  SP.bus = {
+    on(evt, fn) { (listeners[evt] = listeners[evt] || []).push(fn); return () => SP.bus.off(evt, fn); },
+    off(evt, fn) { listeners[evt] = (listeners[evt] || []).filter((f) => f !== fn); },
+    emit(evt, data) {
+      (listeners[evt] || []).forEach((fn) => {
+        try { fn(data); } catch (e) { console.error('[bus]', evt, e); }
+      });
+    },
+  };
+
+  // ---------- Registries (Erweiterungspunkte) -----------------------------
+  // Effekte:  SP.fx.register({ id, name, params:[...], create(ctx) })
+  // Module:   SP.modules.register({ id, init(app) })   – beliebige Features
+  // Tabs:     SP.tabs.register({ id, label, order, render(el), onShow() })
+  function makeRegistry(name) {
+    const items = new Map();
+    return {
+      register(def) {
+        if (!def || !def.id) throw new Error(name + ': id fehlt');
+        items.set(def.id, def);
+        SP.bus.emit(name + ':registered', def);
+        return def;
+      },
+      get: (id) => items.get(id),
+      all: () => Array.from(items.values()),
+      has: (id) => items.has(id),
+    };
+  }
+  SP.fx = makeRegistry('fx');
+  SP.modules = makeRegistry('modules');
+  SP.tabs = makeRegistry('tabs');
+
+  // ---------- Projekt-Datenmodell ----------------------------------------
+  // Alles hier ist JSON-serialisierbar. Audio-Daten liegen separat im
+  // Sample-Pool (SP.samples), referenziert über sampleId.
+  SP.model = {
+    newPad() {
+      return {
+        sampleId: null, name: '',
+        start: 0, end: 1,          // Anteil der Sample-Länge (0..1)
+        vol: 0.8, pan: 0,          // 0..1, -1..1
+        pitch: 0, fine: 0,         // Halbtöne, Cent
+        mode: 'oneshot',           // 'oneshot' | 'gate'
+        loop: false, reverse: false,
+        bus: 1,                    // 0 = DRY, 1 = Bus 1 (→ Bus 2), 2 = nur Bus 2
+        attack: 0, release: 0.01,  // Sekunden
+        muteGroup: 0,              // 0 = aus, 1..4 Gruppen (Hi-Hat-Choke)
+      };
+    },
+    newPattern() { return { bars: 1, events: [] }; },
+    newProject(name) {
+      const C = SP.C;
+      return {
+        schema: 1,
+        id: SP.util.uid(),
+        name: name || 'Neues Projekt',
+        created: Date.now(), modified: Date.now(),
+        bpm: 90, swing: 0, quantize: 24, metronome: true,
+        master: { vol: 0.9 },
+        buses: [
+          { fx: 'lofi', on: false, params: {} },
+          { fx: 'delay', on: false, params: {} },
+        ],
+        banks: Array.from({ length: C.BANKS }, () => ({ pads: Array.from({ length: C.PADS }, () => SP.model.newPad()) })),
+        patterns: Array.from({ length: C.PATTERNS }, () => SP.model.newPattern()),
+      };
+    },
+    // Migration für spätere Schema-Versionen: hier ergänzen.
+    migrate(p) {
+      const fresh = SP.model.newProject(p.name);
+      const pad = SP.model.newPad();
+      p.banks = (p.banks || fresh.banks).map((b) => ({ pads: b.pads.map((x) => Object.assign({}, pad, x)) }));
+      p.patterns = p.patterns || fresh.patterns;
+      p.buses = p.buses || fresh.buses;
+      SP.fixBusFx && SP.fixBusFx(p);
+      p.master = p.master || fresh.master;
+      ['bpm', 'swing', 'quantize', 'metronome'].forEach((k) => { if (p[k] === undefined) p[k] = fresh[k]; });
+      p.schema = 1;
+      return p;
+    },
+  };
+
+  // ---------- Laufzeit-State ---------------------------------------------
+  SP.state = {
+    project: SP.model.newProject(),
+    bank: 0, pad: 0,           // aktuelle Auswahl
+    pattern: 0,
+  };
+  SP.currentPad = () => SP.state.project.banks[SP.state.bank].pads[SP.state.pad];
+  SP.getPad = (b, p) => SP.state.project.banks[b].pads[p];
+
+  // Änderungen am Projekt immer über SP.changed() melden → Autosave + UI-Refresh
+  SP.changed = function (what) {
+    SP.state.project.modified = Date.now();
+    SP.bus.emit('project:changed', what || 'any');
+  };
+
+  // ---------- Undo (Snapshots für destruktive Aktionen) -------------------
+  const undoStack = [];
+  SP.history = {
+    snapshot(label) {
+      undoStack.push({ label, json: JSON.stringify(SP.state.project) });
+      if (undoStack.length > 30) undoStack.shift();
+      SP.bus.emit('history:changed');
+    },
+    canUndo: () => undoStack.length > 0,
+    lastLabel: () => (undoStack.length ? undoStack[undoStack.length - 1].label : ''),
+    undo() {
+      const s = undoStack.pop();
+      if (!s) return;
+      SP.state.project = JSON.parse(s.json);
+      SP.bus.emit('project:loaded');
+      SP.changed('undo');
+      SP.toast('Rückgängig: ' + s.label);
+      SP.bus.emit('history:changed');
+    },
+    clear() { undoStack.length = 0; SP.bus.emit('history:changed'); },
+  };
+
+  // Platzhalter, wird von der UI überschrieben
+  SP.toast = (msg) => console.log('[toast]', msg);
+})();
+
+/* ---- js/10-engine.js ---- */
+/* =====================================================================
+ * DUSTBOX – Audio-Engine
+ * Kontext-unabhängig: dieselbe Klasse läuft live (AudioContext) und
+ * für Offline-Renderings (OfflineAudioContext → WAV-Export/Resample).
+ *
+ * Signalfluss:
+ *   Pad-Voice → [Pad-Gain/Pan] → DRY ───────────────┐
+ *                              → Bus 1 → FX 1 → Bus 2 → FX 2 ┤→ Master → Limiter → Out
+ *                              → Bus 2 ────────────↗          └→ Tap (Resample)
+ * ===================================================================== */
+(function () {
+  'use strict';
+  const SP = window.SP;
+  const { semisToRate, clamp } = SP.util;
+
+  // ---------- FX-Bausteine (für Effekt-Plugins) --------------------------
+  SP.fxkit = {
+    // Baut Dry/Wet um eine beliebige Wet-Kette. Gibt input/output + setMix.
+    wetDry(ctx, wetIn, wetOut) {
+      const input = ctx.createGain(), output = ctx.createGain();
+      const dry = ctx.createGain(), wet = ctx.createGain();
+      input.connect(dry); dry.connect(output);
+      input.connect(wetIn); wetOut.connect(wet); wet.connect(output);
+      return {
+        input, output,
+        setMix(m) {
+          // Equal-Power-Crossfade
+          dry.gain.setTargetAtTime(Math.cos(m * Math.PI / 2), ctx.currentTime, 0.01);
+          wet.gain.setTargetAtTime(Math.sin(m * Math.PI / 2), ctx.currentTime, 0.01);
+        },
+      };
+    },
+    smooth(param, v, ctx) { param.setTargetAtTime(v, ctx.currentTime, 0.015); },
+    // Standardwerte eines Effekts aus seiner Definition
+    defaults(def) { const o = {}; def.params.forEach((p) => (o[p.id] = p.def)); return o; },
+  };
+
+  // Welche Effekte gehören an welchen Bus? (Effekte ohne group: überall)
+  SP.fxForBus = (i) => SP.fx.all()
+    .filter((d) => !d.group || d.group === SP.C.BUS_GROUPS[i])
+    .sort((a, b) => (a.order || 99) - (b.order || 99));
+  // Alte Projekte: Effekt, der nicht mehr zum Bus passt → Standard des Busses
+  SP.fixBusFx = (project) => {
+    project.buses.forEach((b, i) => {
+      const list = SP.fxForBus(i);
+      if (list.length && !list.some((d) => d.id === b.fx)) { b.fx = list[0].id; b.params = {}; }
+    });
+  };
+
+  // ---------- Bus ---------------------------------------------------------
+  class Bus {
+    constructor(ctx, out) {
+      this.ctx = ctx; this.out = out;
+      this.input = ctx.createGain();
+      this.fxId = null; this.fx = null; this.on = false;
+      this.input.connect(out);
+    }
+    apply(conf) {
+      const def = SP.fx.get(conf.fx);
+      if (conf.fx !== this.fxId) {
+        if (this.fx) { try { this.fx.output.disconnect(); this.fx.dispose && this.fx.dispose(); } catch (e) {} }
+        this.fx = def ? def.create(this.ctx) : null;
+        this.fxId = conf.fx;
+      }
+      if (this.fx && def) {
+        const params = Object.assign(SP.fxkit.defaults(def), conf.params || {});
+        Object.keys(params).forEach((k) => this.fx.set(k, params[k]));
+      }
+      const on = !!(conf.on && this.fx);
+      if (on !== this.on || this._routedFx !== this.fx) {
+        try { this.input.disconnect(); } catch (e) {}
+        if (this.fx) { try { this.fx.output.disconnect(); } catch (e) {} }
+        if (on) { this.input.connect(this.fx.input); this.fx.output.connect(this.out); }
+        else this.input.connect(this.out);   // Bypass; FX-Ausgang getrennt (kein Knistern im Off)
+        this.on = on; this._routedFx = this.fx;
+      }
+    }
+    setParam(id, v) { if (this.fx) this.fx.set(id, v); }
+  }
+
+  // ---------- Engine ------------------------------------------------------
+  class Engine {
+    constructor(ctx, opts) {
+      opts = opts || {};
+      this.ctx = ctx; this.live = !!opts.live;
+      this.voices = new Map(); // key "b:p" → voice
+      this.master = ctx.createGain();
+      this.limiter = ctx.createDynamicsCompressor();
+      this.limiter.threshold.value = -1; this.limiter.knee.value = 0;
+      this.limiter.ratio.value = 20; this.limiter.attack.value = 0.002; this.limiter.release.value = 0.1;
+      this.master.connect(this.limiter);
+      this.limiter.connect(ctx.destination);
+      // Tap-Punkt für Resampling/Meter
+      this.post = this.limiter;
+      this.dry = ctx.createGain(); this.dry.connect(this.master);
+      // Busse in Serie (wie MK2): BUS 1 → BUS 2 → Master. Pads auf BUS 2
+      // überspringen BUS 1, DRY überspringt beide.
+      this.buses = [];
+      let next = this.master;
+      for (let i = SP.C.BUSES - 1; i >= 0; i--) { const b = new Bus(ctx, next); this.buses[i] = b; next = b.input; }
+    }
+
+    // Projekt-Mixer-Einstellungen übernehmen
+    syncFromProject(project) {
+      project = project || SP.state.project;
+      this.master.gain.setTargetAtTime(project.master.vol, this.ctx.currentTime, 0.01);
+      project.buses.forEach((b, i) => this.buses[i] && this.buses[i].apply(b));
+    }
+
+    destFor(busIndex) { return busIndex === 0 ? this.dry : this.buses[busIndex - 1].input; }
+
+    /**
+     * Pad abspielen.
+     * @param b,p   Bank/Pad
+     * @param when  AudioContext-Zeit (0 = jetzt)
+     * @param o     { dur: Sekunden (für Gate/Loop im Sequencer), pad: optionaler Pad-State }
+     */
+    playPad(b, p, when, o) {
+      o = o || {};
+      const ctx = this.ctx;
+      const pad = o.pad || SP.getPad(b, p);
+      if (!pad || !pad.sampleId) return null;
+      const buf = pad.reverse ? SP.samples.reversed(pad.sampleId) : SP.samples.buffer(pad.sampleId);
+      if (!buf) return null;
+      const t = Math.max(when || 0, ctx.currentTime);
+      const key = b + ':' + p;
+
+      // Gleiches Pad: neu triggern (monophon pro Pad)
+      this.stopKey(key, t, 0.005);
+      // Mute-Gruppe: andere Pads der Gruppe abwürgen (z. B. Open/Closed Hat)
+      if (pad.muteGroup) {
+        this.voices.forEach((v, k) => { if (v.muteGroup === pad.muteGroup && k !== key) this.stopKey(k, t, 0.01); });
+      }
+
+      const dur = buf.duration;
+      const s = clamp(Math.min(pad.start, pad.end), 0, 1), e = clamp(Math.max(pad.start, pad.end), 0, 1);
+      const offs = (pad.reverse ? 1 - e : s) * dur;
+      const len = Math.max(0.005, (e - s) * dur);
+
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.playbackRate.value = semisToRate(pad.pitch + pad.fine / 100);
+      const env = ctx.createGain();
+      const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+      src.connect(env);
+      if (pan) { pan.pan.value = pad.pan; env.connect(pan); pan.connect(this.destFor(pad.bus)); }
+      else env.connect(this.destFor(pad.bus));
+
+      const atk = Math.max(0.002, pad.attack);
+      env.gain.setValueAtTime(0, t);
+      env.gain.linearRampToValueAtTime(pad.vol, t + atk);
+
+      if (pad.loop) {
+        src.loop = true; src.loopStart = offs; src.loopEnd = offs + len;
+        src.start(t, offs);
+      } else {
+        src.start(t, offs, len);
+      }
+
+      const voice = { key, src, env, b, p, muteGroup: pad.muteGroup, release: Math.max(0.005, pad.release), ended: false, startedAt: t };
+      src.onended = () => {
+        voice.ended = true;
+        if (this.voices.get(key) === voice) this.voices.delete(key);
+        if (this.live) SP.bus.emit('voice:end', { b, p });
+      };
+      this.voices.set(key, voice);
+      if (o.dur > 0 && (pad.mode === 'gate' || pad.loop)) this.stopKey(key, t + o.dur);
+      if (this.live) {
+        // UI-Event zeitgleich mit dem hörbaren Start (Sequencer plant voraus)
+        const delay = Math.max(0, (t - ctx.currentTime) * 1000);
+        setTimeout(() => SP.bus.emit('voice:start', { b, p }), delay);
+      }
+      return voice;
+    }
+
+    stopKey(key, when, rel) {
+      const v = this.voices.get(key);
+      if (!v || v.ended) return;
+      const t = Math.max(when || 0, this.ctx.currentTime);
+      const r = rel || v.release;
+      try {
+        // setTargetAtTime braucht keinen bekannten Startwert → auch für
+        // vorausgeplante Stopps (Sequencer, Offline-Render) korrekt
+        v.env.gain.cancelScheduledValues(t);
+        v.env.gain.setTargetAtTime(0, t, r / 4);
+        v.src.stop(t + r + 0.02);
+      } catch (e) {}
+      if (!when || when <= this.ctx.currentTime) this.voices.delete(key);
+    }
+    releasePad(b, p, when) { this.stopKey(b + ':' + p, when); }
+    isPlaying(b, p) { const v = this.voices.get(b + ':' + p); return !!(v && !v.ended); }
+    stopAll() { Array.from(this.voices.keys()).forEach((k) => this.stopKey(k, 0, 0.02)); }
+  }
+  SP.Engine = Engine;
+
+  // ---------- Live-Kontext ------------------------------------------------
+  // Stille WAV (0,5 s). Ein laufendes <audio>-Element schaltet iOS in die
+  // Medien-Audiosession: Web Audio ist dann auch bei Stummmodus hörbar.
+  const SILENT = 'data:audio/wav;base64,UklGRsQPAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YaAPAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA';
+
+  SP.audio = {
+    ctx: null, engine: null, html: null,
+    // Muss aus einer Nutzer-Geste heraus aufgerufen werden (iOS!)
+    ensure() {
+      if (!this.ctx) {
+        try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+        const AC = window.AudioContext || window.webkitAudioContext;
+        this.ctx = new AC({ latencyHint: 'interactive' });
+        this.engine = new Engine(this.ctx, { live: true });
+        this.engine.syncFromProject();
+        this.ctx.onstatechange = () => SP.bus.emit('audio:state', this.ctx.state);
+        SP.bus.emit('audio:ready', this);
+      }
+      this.unmute();
+      if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
+      return this.ctx;
+    },
+    unmute() {
+      try {
+        if (!this.html) {
+          const a = document.createElement('audio');
+          a.src = SILENT; a.loop = true; a.preload = 'auto';
+          a.setAttribute('playsinline', ''); a.setAttribute('x-webkit-airplay', 'deny');
+          this.html = a;
+        }
+        if (this.html.paused) { const pr = this.html.play(); pr && pr.catch(() => {}); }
+      } catch (e) {}
+    },
+    get running() { return !!(this.ctx && this.ctx.state === 'running'); },
+  };
+  // Nach App-Wechsel/Sperrbildschirm wieder aufwecken
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && SP.audio.ctx && SP.audio.ctx.state !== 'running') SP.audio.ctx.resume().catch(() => {});
+  });
+  SP.bus.on('project:changed', () => SP.audio.engine && SP.audio.engine.syncFromProject());
+  SP.bus.on('project:loaded', () => SP.audio.engine && SP.audio.engine.syncFromProject());
+})();
+
+/* ---- js/11-fx/fx-basic.js ---- */
+/* =====================================================================
+ * DUSTBOX – Effekte (Kernset)
+ * Jeder Effekt ist ein Plugin: SP.fx.register({ id, name, params, create(ctx) })
+ * create() liefert { input, output, set(paramId, value), dispose() }.
+ * Neue Effekte: Datei in src/js/11-fx/ anlegen, gleiches Muster → fertig.
+ * group: 'tone' (BUS 1: Filter, Dynamik, Klangfarbe) | 'time' (BUS 2: Delay, Hall, Modulation)
+ * order: Reihenfolge der Tasten am Bus
+ * Param-Felder: id, name, min, max, def, step?, log?, unit?, labels?[]
+ * ===================================================================== */
+(function () {
+  'use strict';
+  const SP = window.SP;
+  const K = SP.fxkit;
+
+  // ---------------------------------------------------------------- LO-FI
+  SP.fx.register({
+    id: 'lofi', name: 'Lo-Fi', short: 'LOFI', group: 'tone', order: 3,
+    params: [
+      { id: 'bits', name: 'Bits', min: 3, max: 16, def: 6, step: 1 },
+      { id: 'rate', name: 'Rate', min: 2000, max: 44100, def: 11025, log: true, unit: 'Hz' },
+      { id: 'tone', name: 'Tone', min: 400, max: 14000, def: 3800, log: true, unit: 'Hz' },
+      { id: 'drive', name: 'Drive', min: 0, max: 1, def: 0.45 },
+    ],
+    create(ctx) {
+      const pre = ctx.createGain();
+      const sat = ctx.createWaveShaper(); sat.oversample = 'none';
+      const crush = ctx.createWaveShaper(); crush.oversample = 'none';
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.5;
+      const lp2 = ctx.createBiquadFilter(); lp2.type = 'lowpass'; lp2.Q.value = 0.5;
+      // Samplerate-Reduktion (Sample & Hold). ScriptProcessor läuft in Safari
+      // ohne Zusatzdateien; später durch AudioWorklet ersetzbar.
+      let hold = 1, sh = null;
+      if (ctx.createScriptProcessor) {
+        sh = ctx.createScriptProcessor(512, 2, 2);
+        const last = [0, 0], cnt = [0, 0];
+        sh.onaudioprocess = (e) => {
+          for (let c = 0; c < 2; c++) {
+            const i = e.inputBuffer.getChannelData(Math.min(c, e.inputBuffer.numberOfChannels - 1)), o = e.outputBuffer.getChannelData(c);
+            for (let n = 0; n < i.length; n++) {
+              if (cnt[c] <= 0) { last[c] = i[n]; cnt[c] += hold; }
+              cnt[c]--; o[n] = last[c];
+            }
+          }
+        };
+        pre.connect(sat); sat.connect(sh); sh.connect(crush);
+      } else { pre.connect(sat); sat.connect(crush); }
+      crush.connect(lp); lp.connect(lp2);
+      const wd = K.wetDry(ctx, pre, lp2);
+      wd.setMix(1);
+      const n = 4096;
+      function setBits(bits) {
+        const c = new Float32Array(n), steps = Math.pow(2, bits) / 2;
+        for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; c[i] = Math.round(x * steps) / steps; }
+        crush.curve = c;
+      }
+      function setDrive(d) {
+        const c = new Float32Array(n), k = 1 + d * 12;
+        for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; c[i] = Math.tanh(k * x) / Math.tanh(k); }
+        sat.curve = c; pre.gain.value = 1;
+      }
+      return {
+        input: wd.input, output: wd.output,
+        set(id, v) {
+          if (id === 'bits') setBits(Math.round(v));
+          else if (id === 'tone') { K.smooth(lp.frequency, v, ctx); K.smooth(lp2.frequency, v, ctx); }
+          else if (id === 'drive') setDrive(v);
+          else if (id === 'rate') hold = Math.max(1, ctx.sampleRate / v);
+        },
+        dispose() { if (sh) sh.onaudioprocess = null; },
+      };
+    },
+  });
+
+  // ---------------------------------------------------------- VINYL SIM
+  SP.fx.register({
+    id: 'vinyl', name: 'Vinyl Sim', short: 'VINYL', group: 'tone', order: 4,
+    params: [
+      { id: 'noise', name: 'Noise', min: 0, max: 1, def: 0.35 },
+      { id: 'wow', name: 'Wow', min: 0, max: 1, def: 0.25 },
+      { id: 'age', name: 'Age', min: 0, max: 1, def: 0.4 },
+      { id: 'mix', name: 'Mix', min: 0, max: 1, def: 1 },
+    ],
+    create(ctx) {
+      const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 40;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass';
+      const dl = ctx.createDelay(0.1); dl.delayTime.value = 0.012;
+      const lfo = ctx.createOscillator(); lfo.frequency.value = 0.55;
+      const lfoAmt = ctx.createGain();
+      lfo.connect(lfoAmt); lfoAmt.connect(dl.delayTime); lfo.start();
+      const out = ctx.createGain();
+      hp.connect(lp); lp.connect(dl); dl.connect(out);
+
+      // Knister-/Rausch-Loop (2 s), einmal erzeugt
+      const sr = ctx.sampleRate, len = sr * 2;
+      const nb = ctx.createBuffer(2, len, sr);
+      for (let ch = 0; ch < 2; ch++) {
+        const d = nb.getChannelData(ch); let last = 0;
+        for (let i = 0; i < len; i++) {
+          const white = Math.random() * 2 - 1;
+          last = 0.97 * last + 0.03 * white;           // gefiltertes Rauschen
+          let s = last * 0.25;
+          if (Math.random() < 0.00018) s += (Math.random() * 2 - 1) * 0.9;  // Knackser
+          d[i] = s;
+        }
+      }
+      const ns = ctx.createBufferSource(); ns.buffer = nb; ns.loop = true;
+      const nGain = ctx.createGain(); ns.connect(nGain); nGain.connect(out); ns.start();
+      const wd = K.wetDry(ctx, hp, out);
+      return {
+        input: wd.input, output: wd.output,
+        set(id, v) {
+          if (id === 'noise') K.smooth(nGain.gain, v * 0.35, ctx);
+          else if (id === 'wow') K.smooth(lfoAmt.gain, v * 0.0025, ctx);
+          else if (id === 'age') { K.smooth(lp.frequency, 16000 - v * 13000, ctx); K.smooth(hp.frequency, 30 + v * 250, ctx); }
+          else if (id === 'mix') wd.setMix(v);
+        },
+        dispose() { try { ns.stop(); lfo.stop(); } catch (e) {} },
+      };
+    },
+  });
+
+  // -------------------------------------------------------------- FILTER
+  SP.fx.register({
+    id: 'filter', name: 'Filter', short: 'FILTER', group: 'tone', order: 1,
+    params: [
+      { id: 'cutoff', name: 'Cutoff', min: 40, max: 18000, def: 1200, log: true, unit: 'Hz' },
+      { id: 'reso', name: 'Reso', min: 0.3, max: 18, def: 4 },
+      { id: 'type', name: 'Typ', min: 0, max: 2, def: 0, step: 1, labels: ['LP', 'HP', 'BP'] },
+      { id: 'drive', name: 'Drive', min: 0, max: 1, def: 0 },
+    ],
+    create(ctx) {
+      const input = ctx.createGain(), f = ctx.createBiquadFilter(), sat = ctx.createWaveShaper();
+      input.connect(sat); sat.connect(f);
+      const types = ['lowpass', 'highpass', 'bandpass'];
+      return {
+        input, output: f,
+        set(id, v) {
+          if (id === 'cutoff') K.smooth(f.frequency, v, ctx);
+          else if (id === 'reso') K.smooth(f.Q, v, ctx);
+          else if (id === 'type') f.type = types[Math.round(v)] || 'lowpass';
+          else if (id === 'drive') {
+            const n = 2048, c = new Float32Array(n), k = 1 + v * 8;
+            for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; c[i] = Math.tanh(k * x) / Math.tanh(k); }
+            sat.curve = c;
+          }
+        },
+        dispose() {},
+      };
+    },
+  });
+
+  // --------------------------------------------------------------- DELAY
+  const DIVS = (SP.fxkit.DIVS = [['1/32', 0.125], ['1/16', 0.25], ['1/16.', 0.375], ['1/8', 0.5], ['1/8.', 0.75], ['1/4', 1], ['1/2', 2]]);
+  SP.fx.register({
+    id: 'delay', name: 'Delay', short: 'DELAY', group: 'time', order: 1,
+    params: [
+      { id: 'time', name: 'Time', min: 0, max: DIVS.length - 1, def: 3, step: 1, labels: DIVS.map((d) => d[0]) },
+      { id: 'fb', name: 'Feedb.', min: 0, max: 0.92, def: 0.45 },
+      { id: 'tone', name: 'Tone', min: 500, max: 12000, def: 3500, log: true, unit: 'Hz' },
+      { id: 'mix', name: 'Mix', min: 0, max: 1, def: 0.35 },
+    ],
+    create(ctx) {
+      const d = ctx.createDelay(4), fb = ctx.createGain(), lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      const wetIn = ctx.createGain();
+      wetIn.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d);
+      const wd = K.wetDry(ctx, wetIn, lp);
+      let div = 3;
+      const applyTime = () => K.smooth(d.delayTime, (60 / SP.state.project.bpm) * DIVS[div][1], ctx);
+      return {
+        input: wd.input, output: wd.output,
+        set(id, v) {
+          if (id === 'time') { div = Math.round(v); applyTime(); }
+          else if (id === 'fb') K.smooth(fb.gain, v, ctx);
+          else if (id === 'tone') K.smooth(lp.frequency, v, ctx);
+          else if (id === 'mix') wd.setMix(v);
+          applyTime(); // folgt BPM-Änderungen
+        },
+        dispose() {},
+      };
+    },
+  });
+
+  // -------------------------------------------------------------- REVERB
+  SP.fx.register({
+    id: 'reverb', name: 'Reverb', short: 'REVERB', group: 'time', order: 3,
+    params: [
+      { id: 'size', name: 'Size', min: 0.3, max: 6, def: 1.8, unit: 's' },
+      { id: 'tone', name: 'Tone', min: 800, max: 14000, def: 6000, log: true, unit: 'Hz' },
+      { id: 'pre', name: 'Pre', min: 0, max: 0.15, def: 0.02, unit: 's' },
+      { id: 'mix', name: 'Mix', min: 0, max: 1, def: 0.3 },
+    ],
+    create(ctx) {
+      const pre = ctx.createDelay(0.5), conv = ctx.createConvolver(), lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      pre.connect(conv); conv.connect(lp);
+      const wd = K.wetDry(ctx, pre, lp);
+      let size = -1, t;
+      function buildIR(sec) {
+        const sr = ctx.sampleRate, len = Math.floor(sr * sec), ir = ctx.createBuffer(2, len, sr);
+        for (let ch = 0; ch < 2; ch++) {
+          const d = ir.getChannelData(ch);
+          for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2);
+        }
+        conv.buffer = ir;
+      }
+      return {
+        input: wd.input, output: wd.output,
+        set(id, v) {
+          if (id === 'size') {
+            if (Math.abs(v - size) < 0.05) return; size = v;
+            clearTimeout(t);
+            if (!conv.buffer) buildIR(v); else t = setTimeout(() => buildIR(v), 120);
+          } else if (id === 'tone') K.smooth(lp.frequency, v, ctx);
+          else if (id === 'pre') K.smooth(pre.delayTime, v, ctx);
+          else if (id === 'mix') wd.setMix(v);
+        },
+        dispose() { clearTimeout(t); },
+      };
+    },
+  });
+
+  // ---------------------------------------------------------- COMPRESSOR
+  SP.fx.register({
+    id: 'comp', name: 'Compressor', short: 'COMP', group: 'tone', order: 6,
+    params: [
+      { id: 'thresh', name: 'Thresh', min: -50, max: 0, def: -22, unit: 'dB' },
+      { id: 'ratio', name: 'Ratio', min: 1, max: 20, def: 6 },
+      { id: 'makeup', name: 'Gain', min: 0, max: 24, def: 4, unit: 'dB' },
+      { id: 'mix', name: 'Mix', min: 0, max: 1, def: 1 },
+    ],
+    create(ctx) {
+      const c = ctx.createDynamicsCompressor(), g = ctx.createGain();
+      c.attack.value = 0.005; c.release.value = 0.12; c.knee.value = 6;
+      c.connect(g);
+      const wd = K.wetDry(ctx, c, g);   // Mix < 1 = Parallelkompression
+      return {
+        input: wd.input, output: wd.output,
+        set(id, v) {
+          if (id === 'thresh') K.smooth(c.threshold, v, ctx);
+          else if (id === 'ratio') K.smooth(c.ratio, v, ctx);
+          else if (id === 'makeup') K.smooth(g.gain, SP.util.dbToGain(v), ctx);
+          else if (id === 'mix') wd.setMix(v);
+        },
+        dispose() {},
+      };
+    },
+  });
+})();
+
+/* ---- js/11-fx/fx-extra.js ---- */
+/* =====================================================================
+ * DUSTBOX – Zusätzliche Effekte
+ * BUS 1 (tone): Isolator, Overdrive
+ * BUS 2 (time): Ping-Pong-Delay, Chorus, Flanger, Phaser
+ * Muster wie in fx-basic.js. Datei kann gelöscht werden, ohne dass etwas bricht.
+ * ===================================================================== */
+(function () {
+  'use strict';
+  const SP = window.SP;
+  const K = SP.fxkit;
+
+  // Hilfen: LFO, Kurve
+  function lfo(ctx, type) { const o = ctx.createOscillator(); o.type = type || 'sine'; o.start(); return o; }
+  function satCurve(k) {
+    const n = 2048, c = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; c[i] = Math.tanh(k * x) / Math.tanh(k); }
+    return c;
+  }
+
+  // ------------------------------------------------------------ ISOLATOR
+  // 3-Band-Kill-EQ wie am DJ-Mixer: jedes Band bis ganz weg drehbar
+  SP.fx.register({
+    id: 'isolator', name: 'Isolator', short: 'ISOLATOR', group: 'tone', order: 2,
+    params: [
+      { id: 'low', name: 'Low', min: -40, max: 6, def: 0, unit: 'dB' },
+      { id: 'mid', name: 'Mid', min: -40, max: 6, def: 0, unit: 'dB' },
+      { id: 'high', name: 'High', min: -40, max: 6, def: 0, unit: 'dB' },
+      { id: 'xover', name: 'Split', min: 0, max: 1, def: 0.5, fmt: (v) => Math.round(150 * Math.pow(4, v)) + '/' + (Math.round(2000 * Math.pow(3, v) / 100) / 10) + 'k' },
+    ],
+    create(ctx) {
+      // Linkwitz-artige Aufteilung mit je zwei Filtern (steiler als Shelf-EQ)
+      const input = ctx.createGain(), output = ctx.createGain();
+      const mk = (type, f) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = 0.707; return b; };
+      const lo1 = mk('lowpass', 300), lo2 = mk('lowpass', 300);
+      const mh1 = mk('highpass', 300), mh2 = mk('highpass', 300), ml1 = mk('lowpass', 3500), ml2 = mk('lowpass', 3500);
+      const hi1 = mk('highpass', 3500), hi2 = mk('highpass', 3500);
+      const gL = ctx.createGain(), gM = ctx.createGain(), gH = ctx.createGain();
+      input.connect(lo1); lo1.connect(lo2); lo2.connect(gL); gL.connect(output);
+      input.connect(mh1); mh1.connect(mh2); mh2.connect(ml1); ml1.connect(ml2); ml2.connect(gM); gM.connect(output);
+      input.connect(hi1); hi1.connect(hi2); hi2.connect(gH); gH.connect(output);
+      const db = (v) => (v <= -39.5 ? 0 : SP.util.dbToGain(v));
+      return {
+        input, output,
+        set(id, v) {
+          if (id === 'low') K.smooth(gL.gain, db(v), ctx);
+          else if (id === 'mid') K.smooth(gM.gain, db(v), ctx);
+          else if (id === 'high') K.smooth(gH.gain, db(v), ctx);
+          else if (id === 'xover') {
+            const fl = 150 * Math.pow(4, v), fh = 2000 * Math.pow(3, v);
+            [lo1, lo2, mh1, mh2].forEach((f) => K.smooth(f.frequency, fl, ctx));
+            [ml1, ml2, hi1, hi2].forEach((f) => K.smooth(f.frequency, fh, ctx));
+          }
+        },
+        dispose() {},
+      };
+    },
+  });
+
+  // ----------------------------------------------------------- OVERDRIVE
+  SP.fx.register({
+    id: 'drive', name: 'Overdrive', short: 'DRIVE', group: 'tone', order: 5,
+    params: [
+      { id: 'drive', name: 'Drive', min: 0, max: 1, def: 0.5 },
+      { id: 'tone', name: 'Tone', min: 500, max: 12000, def: 4000, log: true, unit: 'Hz' },
+      { id: 'level', name: 'Level', min: -18, max: 6, def: -6, unit: 'dB' },
+      { id: 'mix', name: 'Mix', min: 0, max: 1, def: 1 },
+    ],
+    create(ctx) {
+      const pre = ctx.createGain(), sh = ctx.createWaveShaper(), lp = ctx.createBiquadFilter(), lvl = ctx.createGain();
+      sh.oversample = '4x'; lp.type = 'lowpass';
+      pre.connect(sh); sh.connect(lp); lp.connect(lvl);
+      const wd = K.wetDry(ctx, pre, lvl);
+      return {
+        input: wd.input, output: wd.output,
+        set(id, v) {
+          if (id === 'drive') { sh.curve = satCurve(1 + v * 30); K.smooth(pre.gain, 1 + v * 3, ctx); }
+          else if (id === 'tone') K.smooth(lp.frequency, v, ctx);
+          else if (id === 'level') K.smooth(lvl.gain, SP.util.dbToGain(v), ctx);
+          else if (id === 'mix') wd.setMix(v);
+        },
+        dispose() {},
+      };
+    },
+  });
+
+  // ---------------------------------------------------------- PING-PONG
+  SP.fx.register({
+    id: 'pingpong', name: 'Ping-Pong', short: 'PING-PONG', group: 'time', order: 2,
+    params: [
+      { id: 'time', name: 'Time', min: 0, max: K.DIVS.length - 1, def: 3, step: 1, labels: K.DIVS.map((d) => d[0]) },
+      { id: 'fb', name: 'Feedb.', min: 0, max: 0.9, def: 0.5 },
+      { id: 'tone', name: 'Tone', min: 500, max: 12000, def: 4000, log: true, unit: 'Hz' },
+      { id: 'mix', name: 'Mix', min: 0, max: 1, def: 0.35 },
+    ],
+    create(ctx) {
+      const wetIn = ctx.createGain(), dL = ctx.createDelay(4), dR = ctx.createDelay(4), fb = ctx.createGain();
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass';
+      const merge = ctx.createChannelMerger(2), out = ctx.createGain();
+      wetIn.connect(lp); lp.connect(dL); dL.connect(dR); dR.connect(fb); fb.connect(dL);
+      dL.connect(merge, 0, 0); dR.connect(merge, 0, 1); merge.connect(out);
+      const wd = K.wetDry(ctx, wetIn, out);
+      let div = 3;
+      const applyTime = () => { const t = (60 / SP.state.project.bpm) * K.DIVS[div][1]; K.smooth(dL.delayTime, t, ctx); K.smooth(dR.delayTime, t, ctx); };
+      return {
+        input: wd.input, output: wd.output,
+        set(id, v) {
+          if (id === 'time') div = Math.round(v);
+          else if (id === 'fb') K.smooth(fb.gain, v, ctx);
+          else if (id === 'tone') K.smooth(lp.frequency, v, ctx);
+          else if (id === 'mix') wd.setMix(v);
+          applyTime();
+        },
+        dispose() {},
+      };
+    },
+  });
+
+  // -------------------------------------------------------------- CHORUS
+  SP.fx.register({
+    id: 'chorus', name: 'Chorus', short: 'CHORUS', group: 'time', order: 4,
+    params: [
+      { id: 'rate', name: 'Rate', min: 0.05, max: 6, def: 0.8, log: true, fmt: (v) => v.toFixed(v < 1 ? 2 : 1) + 'Hz' },
+      { id: 'depth', name: 'Depth', min: 0, max: 1, def: 0.5 },
+      { id: 'tone', name: 'Tone', min: 1000, max: 16000, def: 9000, log: true, unit: 'Hz' },
+      { id: 'mix', name: 'Mix', min: 0, max: 1, def: 0.5 },
+    ],
+    create(ctx) {
+      const wetIn = ctx.createGain(), lp = ctx.createBiquadFilter(); lp.type = 'lowpass';
+      const dL = ctx.createDelay(0.1), dR = ctx.createDelay(0.1);
+      dL.delayTime.value = 0.014; dR.delayTime.value = 0.019;
+      const o = lfo(ctx), aL = ctx.createGain(), aR = ctx.createGain();
+      o.connect(aL); o.connect(aR); aL.connect(dL.delayTime); aR.connect(dR.delayTime);
+      const merge = ctx.createChannelMerger(2), out = ctx.createGain();
+      wetIn.connect(lp); lp.connect(dL); lp.connect(dR);
+      dL.connect(merge, 0, 0); dR.connect(merge, 0, 1); merge.connect(out);
+      const wd = K.wetDry(ctx, wetIn, out);
+      return {
+        input: wd.input, output: wd.output,
+        set(id, v) {
+          if (id === 'rate') K.smooth(o.frequency, v, ctx);
+          else if (id === 'depth') { K.smooth(aL.gain, v * 0.006, ctx); K.smooth(aR.gain, -v * 0.006, ctx); }
+          else if (id === 'tone') K.smooth(lp.frequency, v, ctx);
+          else if (id === 'mix') wd.setMix(v);
+        },
+        dispose() { try { o.stop(); } catch (e) {} },
+      };
+    },
+  });
+
+  // ------------------------------------------------------------- FLANGER
+  SP.fx.register({
+    id: 'flanger', name: 'Flanger', short: 'FLANGER', group: 'time', order: 5,
+    params: [
+      { id: 'rate', name: 'Rate', min: 0.03, max: 5, def: 0.25, log: true, fmt: (v) => v.toFixed(v < 1 ? 2 : 1) + 'Hz' },
+      { id: 'depth', name: 'Depth', min: 0, max: 1, def: 0.7 },
+      { id: 'fb', name: 'Feedb.', min: -0.95, max: 0.95, def: 0.6 },
+      { id: 'mix', name: 'Mix', min: 0, max: 1, def: 0.5 },
+    ],
+    create(ctx) {
+      const wetIn = ctx.createGain(), d = ctx.createDelay(0.05), fb = ctx.createGain(), out = ctx.createGain();
+      d.delayTime.value = 0.004;
+      const o = lfo(ctx), amt = ctx.createGain(); o.connect(amt); amt.connect(d.delayTime);
+      wetIn.connect(d); d.connect(fb); fb.connect(d); d.connect(out);
+      const wd = K.wetDry(ctx, wetIn, out);
+      return {
+        input: wd.input, output: wd.output,
+        set(id, v) {
+          if (id === 'rate') K.smooth(o.frequency, v, ctx);
+          else if (id === 'depth') K.smooth(amt.gain, v * 0.0035, ctx);
+          else if (id === 'fb') K.smooth(fb.gain, v, ctx);
+          else if (id === 'mix') wd.setMix(v);
+        },
+        dispose() { try { o.stop(); } catch (e) {} },
+      };
+    },
+  });
+
+  // -------------------------------------------------------------- PHASER
+  SP.fx.register({
+    id: 'phaser', name: 'Phaser', short: 'PHASER', group: 'time', order: 6,
+    params: [
+      { id: 'rate', name: 'Rate', min: 0.03, max: 6, def: 0.4, log: true, fmt: (v) => v.toFixed(v < 1 ? 2 : 1) + 'Hz' },
+      { id: 'depth', name: 'Depth', min: 0, max: 1, def: 0.7 },
+      { id: 'fb', name: 'Feedb.', min: 0, max: 0.85, def: 0.5 },
+      { id: 'mix', name: 'Mix', min: 0, max: 1, def: 0.5 },
+    ],
+    create(ctx) {
+      const wetIn = ctx.createGain(), fb = ctx.createGain(), out = ctx.createGain();
+      const o = lfo(ctx), amt = ctx.createGain(); o.connect(amt);
+      const stages = [];
+      for (let i = 0; i < 6; i++) {
+        const ap = ctx.createBiquadFilter(); ap.type = 'allpass'; ap.frequency.value = 900; ap.Q.value = 0.5;
+        amt.connect(ap.frequency); stages.push(ap);
+        if (i) stages[i - 1].connect(ap);
+      }
+      wetIn.connect(stages[0]); stages[5].connect(out); stages[5].connect(fb); fb.connect(stages[0]);
+      const wd = K.wetDry(ctx, wetIn, out);
+      return {
+        input: wd.input, output: wd.output,
+        set(id, v) {
+          if (id === 'rate') K.smooth(o.frequency, v, ctx);
+          else if (id === 'depth') K.smooth(amt.gain, v * 800, ctx);
+          else if (id === 'fb') K.smooth(fb.gain, v, ctx);
+          else if (id === 'mix') wd.setMix(v);
+        },
+        dispose() { try { o.stop(); } catch (e) {} },
+      };
+    },
+  });
+})();
+
+/* ---- js/20-samples.js ---- */
+/* =====================================================================
+ * DUSTBOX – Sample-Pool, Import, Chop
+ * Audio-Daten werden nur einmal gehalten; mehrere Pads (z. B. Chops)
+ * teilen sich ein Sample und unterscheiden sich nur in start/end.
+ * ===================================================================== */
+(function () {
+  'use strict';
+  const SP = window.SP;
+  const pool = new Map(); // id → { id, name, buffer, rev, peaks }
+
+  function ctxForDecode() { return SP.audio.ensure(); }
+
+  SP.samples = {
+    pool,
+    buffer: (id) => (pool.get(id) || {}).buffer || null,
+    get: (id) => pool.get(id),
+    reversed(id) {
+      const s = pool.get(id); if (!s) return null;
+      if (!s.rev) {
+        const b = s.buffer, r = new AudioBuffer({ numberOfChannels: b.numberOfChannels, length: b.length, sampleRate: b.sampleRate });
+        for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c).slice(); d.reverse(); r.copyToChannel(d, c); }
+        s.rev = r;
+      }
+      return s.rev;
+    },
+
+    // AudioBuffer in den Pool aufnehmen
+    add(buffer, name, id) {
+      id = id || SP.util.uid();
+      pool.set(id, { id, name: name || 'Sample', buffer, rev: null, peaks: null });
+      SP.bus.emit('samples:added', { id, name });
+      return id;
+    },
+    remove(id) { pool.delete(id); },
+
+    // Aus Float32-Kanälen (Aufnahme) einen Buffer bauen
+    fromChannels(chs, sampleRate, name) {
+      const len = chs[0].length;
+      const b = new AudioBuffer({ numberOfChannels: chs.length, length: Math.max(1, len), sampleRate });
+      chs.forEach((d, i) => b.copyToChannel(d, i));
+      return SP.samples.add(b, name);
+    },
+
+    async decodeFile(file) {
+      const ctx = ctxForDecode();
+      const ab = await file.arrayBuffer();
+      return await new Promise((res, rej) => ctx.decodeAudioData(ab, res, rej));
+    },
+
+    // Mehrere Dateien → ausgewähltes Pad und folgende freie Pads
+    async importFiles(files) {
+      files = Array.from(files || []).filter((f) => /audio|wav|aif|mp3|m4a|flac|ogg|caf/i.test(f.type + f.name));
+      if (!files.length) return SP.toast('Keine Audio-Datei erkannt');
+      SP.history.snapshot('Import');
+      let b = SP.state.bank, p = SP.state.pad, first = true, n = 0;
+      for (const f of files) {
+        try {
+          const buf = await SP.samples.decodeFile(f);
+          if (!first) [b, p] = SP.samples.nextFreePad(b, p);
+          const id = SP.samples.add(buf, f.name.replace(/\.[^.]+$/, ''));
+          SP.samples.assign(b, p, id);
+          first = false; n++;
+        } catch (e) {
+          console.error(e); SP.toast('Fehler bei ' + f.name);
+        }
+      }
+      SP.changed('pads');
+      SP.toast(n + ' Sample' + (n === 1 ? '' : 's') + ' geladen');
+    },
+
+    nextFreePad(b, p) {
+      const total = SP.C.BANKS * SP.C.PADS;
+      for (let i = 1; i <= total; i++) {
+        const idx = (b * SP.C.PADS + p + i) % total;
+        const nb = Math.floor(idx / SP.C.PADS), np = idx % SP.C.PADS;
+        if (!SP.getPad(nb, np).sampleId) return [nb, np];
+      }
+      return [b, (p + 1) % SP.C.PADS];
+    },
+
+    assign(b, p, id, extra) {
+      const s = pool.get(id);
+      const pad = Object.assign(SP.model.newPad(), { sampleId: id, name: s ? s.name : '' }, extra || {});
+      SP.state.project.banks[b].pads[p] = pad;
+      SP.bus.emit('samples:assigned', { b, p, id });
+    },
+
+    clearPad(b, p) {
+      SP.state.project.banks[b].pads[p] = SP.model.newPad();
+    },
+
+    // Welche Samples werden im Projekt referenziert? (für Speicher-Cleanup)
+    usedIds(project) {
+      const ids = new Set();
+      (project || SP.state.project).banks.forEach((bk) => bk.pads.forEach((pd) => pd.sampleId && ids.add(pd.sampleId)));
+      return ids;
+    },
+
+    // Spitzenwerte für Wellenform-Anzeige (gecached)
+    peaks(id, buckets) {
+      const s = pool.get(id); if (!s) return null;
+      if (s.peaks && s.peaks.length === buckets) return s.peaks;
+      const b = s.buffer, chs = [];
+      for (let c = 0; c < b.numberOfChannels; c++) chs.push(b.getChannelData(c));
+      const step = Math.max(1, Math.floor(b.length / buckets)), out = new Float32Array(buckets);
+      for (let i = 0; i < buckets; i++) {
+        let m = 0; const s0 = i * step, e0 = Math.min(b.length, s0 + step);
+        for (let j = s0; j < e0; j += 4) for (const d of chs) { const v = Math.abs(d[j]); if (v > m) m = v; }
+        out[i] = m;
+      }
+      s.peaks = out; return out;
+    },
+
+    // Stille am Anfang/Ende finden (für Auto-Trim nach Aufnahme)
+    findTrim(id, thresholdDb) {
+      const s = pool.get(id); if (!s) return [0, 1];
+      const th = SP.util.dbToGain(thresholdDb || -48), b = s.buffer, d = b.getChannelData(0);
+      const d2 = b.numberOfChannels > 1 ? b.getChannelData(1) : d;
+      let a = 0, z = b.length - 1;
+      while (a < z && Math.max(Math.abs(d[a]), Math.abs(d2[a])) < th) a++;
+      while (z > a && Math.max(Math.abs(d[z]), Math.abs(d2[z])) < th) z--;
+      a = Math.max(0, a - Math.floor(b.sampleRate * 0.003));
+      return [a / b.length, Math.min(1, (z + 1) / b.length)];
+    },
+
+    // Einfache Transienten-Erkennung (Spectral-Flux-Light über Energie)
+    detectOnsets(id, start, end, sensitivity) {
+      const s = pool.get(id); if (!s) return [];
+      const b = s.buffer, d = b.getChannelData(0), sr = b.sampleRate;
+      const hop = 512, win = 1024;
+      const a0 = Math.floor(start * b.length), a1 = Math.floor(end * b.length);
+      const env = [];
+      for (let i = a0; i + win < a1; i += hop) {
+        let e = 0; for (let j = 0; j < win; j++) e += d[i + j] * d[i + j];
+        env.push(Math.sqrt(e / win));
+      }
+      const flux = env.map((v, i) => Math.max(0, v - (env[i - 1] || 0)));
+      const mean = flux.reduce((x, y) => x + y, 0) / (flux.length || 1);
+      const k = 1.5 + (1 - (sensitivity ?? 0.5)) * 6;
+      const minGap = Math.floor((0.08 * sr) / hop);
+      const out = []; let last = -minGap;
+      flux.forEach((v, i) => {
+        if (v > mean * k && i - last >= minGap) { out.push((a0 + i * hop) / b.length); last = i; }
+      });
+      return out;
+    },
+
+    /**
+     * Chop: Pad in Slices zerlegen und ab dem gewählten Pad verteilen.
+     * points = Schnittpunkte (Anteil 0..1, innerhalb start..end)
+     */
+    chop(b, p, points) {
+      const src = SP.getPad(b, p);
+      if (!src.sampleId) return SP.toast('Pad ist leer');
+      const s = Math.min(src.start, src.end), e = Math.max(src.start, src.end);
+      const cuts = [s].concat(points.filter((x) => x > s + 0.0005 && x < e - 0.0005).sort((x, y) => x - y)).concat([e]);
+      const slices = cuts.length - 1;
+      if (slices < 2) return SP.toast('Keine Schnittpunkte');
+      SP.history.snapshot('Chop ' + slices);
+      let cb = b, cp = p;
+      for (let i = 0; i < slices; i++) {
+        const pad = Object.assign({}, src, { start: cuts[i], end: cuts[i + 1], name: src.name.replace(/ #\d+$/, '') + ' #' + (i + 1), loop: false });
+        SP.state.project.banks[cb].pads[cp] = pad;
+        cp++; if (cp >= SP.C.PADS) { cp = 0; cb = (cb + 1) % SP.C.BANKS; }
+      }
+      SP.changed('pads');
+      SP.toast(slices + ' Slices ab ' + SP.util.padLabel(b, p));
+    },
+    chopEqual(b, p, n) {
+      const src = SP.getPad(b, p);
+      const s = Math.min(src.start, src.end), e = Math.max(src.start, src.end);
+      const pts = []; for (let i = 1; i < n; i++) pts.push(s + ((e - s) * i) / n);
+      SP.samples.chop(b, p, pts);
+    },
+  };
+})();
+
+/* ---- js/21-recorder.js ---- */
+/* =====================================================================
+ * DUSTBOX – Sampling (Eingang) & Resampling (Master-Ausgang)
+ * Nutzt einen ScriptProcessor-Tap: läuft in Safari/iPadOS zuverlässig
+ * ohne AudioWorklet-Dateien. Später durch AudioWorklet ersetzbar.
+ * ===================================================================== */
+(function () {
+  'use strict';
+  const SP = window.SP;
+  const MAX_SEC = 300;
+
+  class Tap {
+    constructor(ctx, source) {
+      this.ctx = ctx; this.chunks = [[], []]; this.length = 0;
+      this.node = ctx.createScriptProcessor(4096, 2, 2);
+      this.sink = ctx.createGain(); this.sink.gain.value = 0;
+      this.analyser = ctx.createAnalyser(); this.analyser.fftSize = 512;
+      source.connect(this.node); source.connect(this.analyser);
+      this.node.connect(this.sink); this.sink.connect(ctx.destination);
+      this.source = source;
+      this.node.onaudioprocess = (e) => {
+        const ib = e.inputBuffer, n = ib.length;
+        const l = ib.getChannelData(0), r = ib.numberOfChannels > 1 ? ib.getChannelData(1) : l;
+        this.chunks[0].push(new Float32Array(l)); this.chunks[1].push(new Float32Array(r));
+        this.length += n;
+        if (this.length > MAX_SEC * ctx.sampleRate) SP.recorder.stop();
+      };
+    }
+    level() {
+      const a = new Float32Array(this.analyser.fftSize); this.analyser.getFloatTimeDomainData(a);
+      let m = 0; for (let i = 0; i < a.length; i++) m = Math.max(m, Math.abs(a[i])); return m;
+    }
+    finish() {
+      try { this.source.disconnect(this.node); this.source.disconnect(this.analyser); } catch (e) {}
+      this.node.disconnect(); this.node.onaudioprocess = null;
+      return this.chunks.map((list) => {
+        const out = new Float32Array(this.length); let o = 0;
+        list.forEach((c) => { out.set(c, o); o += c.length; }); return out;
+      });
+    }
+  }
+
+  let tap = null, mode = null, stream = null, target = null, meterRaf = 0, t0 = 0;
+
+  function meter() {
+    if (!tap) return;
+    SP.bus.emit('rec:level', { level: tap.level(), sec: (SP.audio.ctx.currentTime - t0) });
+    meterRaf = requestAnimationFrame(meter);
+  }
+
+  SP.recorder = {
+    get active() { return mode; },
+    canUseInput: () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
+
+    async startInput() {
+      const ctx = SP.audio.ensure();
+      if (!this.canUseInput()) return SP.toast('Kein Audio-Eingang verfügbar');
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 },
+        });
+      } catch (e) {
+        SP.toast(SP.host === 'artifact' ? 'Mikro nur in der gehosteten Version (siehe Anleitung)' : 'Mikrofon-Zugriff verweigert');
+        return;
+      }
+      const src = ctx.createMediaStreamSource(stream);
+      this._begin(new Tap(ctx, src), 'input');
+    },
+
+    startResample() {
+      const ctx = SP.audio.ensure();
+      this._begin(new Tap(ctx, SP.audio.engine.post), 'resample');
+    },
+
+    _begin(t, m) {
+      tap = t; mode = m; target = [SP.state.bank, SP.state.pad]; t0 = SP.audio.ctx.currentTime;
+      SP.bus.emit('rec:state', { mode, target });
+      meter();
+    },
+
+    stop() {
+      if (!tap) return;
+      cancelAnimationFrame(meterRaf);
+      const chs = tap.finish(), sr = SP.audio.ctx.sampleRate, m = mode, [b, p] = target;
+      tap = null; mode = null;
+      if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
+      SP.bus.emit('rec:state', { mode: null });
+      if (chs[0].length < sr * 0.05) return SP.toast('Aufnahme zu kurz');
+      SP.history.snapshot(m === 'input' ? 'Sampling' : 'Resample');
+      const name = (m === 'input' ? 'REC ' : 'RSMP ') + SP.util.padLabel(b, p);
+      const id = SP.samples.fromChannels(chs, sr, name);
+      const [s, e] = SP.samples.findTrim(id, m === 'input' ? -45 : -70);
+      SP.samples.assign(b, p, id, { start: s, end: e });
+      SP.changed('pads');
+      SP.toast(name + ' · ' + (chs[0].length / sr).toFixed(1) + ' s');
+    },
+
+    toggle(which) {
+      if (mode) return this.stop();
+      return which === 'input' ? this.startInput() : this.startResample();
+    },
+  };
+})();
+
+/* ---- js/22-export.js ---- */
+/* =====================================================================
+ * DUSTBOX – WAV-Encoder, Mini-ZIP, Download
+ * ===================================================================== */
+(function () {
+  'use strict';
+  const SP = window.SP;
+
+  // 16-Bit- oder 24-Bit-PCM-WAV aus AudioBuffer
+  function encodeWav(buffer, bits) {
+    bits = bits || 24;
+    const nch = buffer.numberOfChannels, sr = buffer.sampleRate, len = buffer.length;
+    const bps = bits / 8, dataLen = len * nch * bps;
+    const ab = new ArrayBuffer(44 + dataLen), v = new DataView(ab);
+    const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + dataLen, true); w(8, 'WAVE');
+    w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, nch, true);
+    v.setUint32(24, sr, true); v.setUint32(28, sr * nch * bps, true); v.setUint16(32, nch * bps, true); v.setUint16(34, bits, true);
+    w(36, 'data'); v.setUint32(40, dataLen, true);
+    const chs = []; for (let c = 0; c < nch; c++) chs.push(buffer.getChannelData(c));
+    let o = 44;
+    for (let i = 0; i < len; i++) {
+      for (let c = 0; c < nch; c++) {
+        const s = Math.max(-1, Math.min(1, chs[c][i]));
+        if (bits === 16) { v.setInt16(o, s < 0 ? s * 0x8000 : s * 0x7fff, true); o += 2; }
+        else { const x = Math.round(s < 0 ? s * 0x800000 : s * 0x7fffff); v.setUint8(o, x & 255); v.setUint8(o + 1, (x >> 8) & 255); v.setUint8(o + 2, (x >> 16) & 255); o += 3; }
+      }
+    }
+    return new Uint8Array(ab);
+  }
+
+  // ZIP ohne Kompression (Store) – reicht für WAVs, keine Library nötig
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(d) { let c = 0xffffffff; for (let i = 0; i < d.length; i++) c = CRC[(c ^ d[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+  function zip(files) {
+    const enc = new TextEncoder(), parts = [], central = []; let offset = 0;
+    files.forEach((f) => {
+      const name = enc.encode(f.name), data = f.data, crc = crc32(data);
+      const h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(8, 0, true);
+      h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true);
+      h.setUint16(26, name.length, true);
+      parts.push(new Uint8Array(h.buffer), name, data);
+      const c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true);
+      c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true);
+      c.setUint16(28, name.length, true); c.setUint32(42, offset, true);
+      central.push(new Uint8Array(c.buffer), name);
+      offset += 30 + name.length + data.length;
+    });
+    const cLen = central.reduce((a, b) => a + b.length, 0);
+    const e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true);
+    e.setUint32(12, cLen, true); e.setUint32(16, offset, true);
+    return new Blob(parts.concat(central, [new Uint8Array(e.buffer)]), { type: 'application/zip' });
+  }
+
+  let dl = null;
+  if (SP.host === 'artifact') window.claude.use('downloads').then((d) => (dl = d)).catch(() => {});
+
+  SP.exporter = {
+    encodeWav, zip,
+    // Datei an den Nutzer geben. Im Artifact nur als ZIP erlaubt.
+    async saveWav(filename, audioBuffer) {
+      const wav = encodeWav(audioBuffer, 24);
+      if (SP.host === 'artifact') {
+        if (!dl) return SP.toast('Download hier nicht verfügbar');
+        try {
+          await dl.save({ filename: filename.replace(/\.wav$/i, '') + '.zip', data: zip([{ name: filename, data: wav }]) });
+          SP.toast('Gespeichert (WAV im ZIP)');
+        } catch (e) { SP.toast(e && e.code === 'declined' ? 'Abgebrochen' : 'Download fehlgeschlagen'); }
+        return;
+      }
+      const url = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
+      const a = document.createElement('a'); a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      SP.toast('WAV exportiert');
+    },
+  };
+})();
+
+/* ---- js/30-sequencer.js ---- */
+/* =====================================================================
+ * DUSTBOX – Pattern-Sequencer
+ * Lookahead-Scheduler (Chris-Wilson-Prinzip), 96 PPQN, Overdub-Aufnahme,
+ * Quantisierung, Swing, Step-Edit, Offline-Render (WAV/Resample).
+ * Event-Format: { t: Tick, b: Bank, p: Pad, d: Dauer in Ticks (0 = One-Shot) }
+ * ===================================================================== */
+(function () {
+  'use strict';
+  const SP = window.SP;
+  const { PPQN, STEP } = SP.C;
+  const LOOKAHEAD = 0.12, INTERVAL = 25;
+
+  const pat = () => SP.state.project.patterns[SP.state.pattern];
+  const lenOf = (pt) => pt.bars * 4 * PPQN;
+  const tickDur = () => 60 / SP.state.project.bpm / PPQN;
+  const swingOffset = (t, td) => ((t % (STEP * 2)) === STEP ? SP.state.project.swing * STEP * td : 0);
+
+  let index = new Map();
+  function rebuildIndex() {
+    index = new Map();
+    pat().events.forEach((ev) => {
+      if (!index.has(ev.t)) index.set(ev.t, []);
+      index.get(ev.t).push(ev);
+    });
+  }
+
+  const seq = (SP.seq = {
+    playing: false, recording: false,
+    tick: 0, nextTime: 0, timer: 0,
+    held: new Map(), // "b:p" → { ev, raw }
+
+    len: () => lenOf(pat()),
+
+    play() {
+      const ctx = SP.audio.ensure();
+      if (this.playing) return;
+      rebuildIndex();
+      this.playing = true; this.tick = 0; this.nextTime = ctx.currentTime + 0.06;
+      this.timer = setInterval(() => this.schedule(), INTERVAL);
+      this.schedule();
+      SP.bus.emit('seq:state', this);
+    },
+    stop() {
+      clearInterval(this.timer); this.playing = false; this.recording = false;
+      this.held.clear();
+      SP.audio.engine && SP.audio.engine.stopAll();
+      SP.bus.emit('seq:state', this);
+    },
+    toggle() { this.playing ? this.stop() : this.play(); },
+    toggleRec() {
+      if (this.recording) { this.recording = false; SP.bus.emit('seq:state', this); return; }
+      SP.history.snapshot('Pattern-Aufnahme');
+      this.recording = true;
+      if (!this.playing) this.play();
+      SP.bus.emit('seq:state', this);
+    },
+
+    schedule() {
+      const ctx = SP.audio.ctx, eng = SP.audio.engine, P = SP.state.project;
+      const len = this.len(), td = tickDur();
+      while (this.nextTime < ctx.currentTime + LOOKAHEAD) {
+        const evs = index.get(this.tick);
+        if (evs) evs.forEach((ev) => {
+          if (ev._skip) { delete ev._skip; return; }
+          eng.playPad(ev.b, ev.p, this.nextTime + swingOffset(ev.t, td), { dur: ev.d * td });
+        });
+        if (this.tick % PPQN === 0) {
+          if (P.metronome && this.recording) click(ctx, this.nextTime, this.tick % (PPQN * 4) === 0);
+          const t = this.tick, when = this.nextTime;
+          setTimeout(() => SP.bus.emit('seq:beat', { tick: t }), Math.max(0, (when - ctx.currentTime) * 1000));
+        }
+        this.tick = (this.tick + 1) % len;
+        this.nextTime += td;
+      }
+    },
+
+    // Aktuelle Wiedergabe-Position (float Tick) – für UI & Aufnahme
+    position() {
+      if (!this.playing) return 0;
+      const len = this.len();
+      const back = (this.nextTime - SP.audio.ctx.currentTime) / tickDur();
+      return (((this.tick - back) % len) + len) % len;
+    },
+
+    // ---- Live-Aufnahme: von der Pad-UI aufgerufen ----
+    noteOn(b, p) {
+      if (!this.recording || !this.playing) return;
+      const len = this.len(), raw = this.position(), q = SP.state.project.quantize;
+      const qt = q ? (Math.round(raw / q) * q) % len : Math.floor(raw);
+      const ev = { t: qt, b, p, d: 0 };
+      // Auf einen noch nicht geplanten Tick nach vorn quantisiert → in diesem
+      // Durchlauf überspringen (wurde ja gerade live gespielt)
+      const ahead = (qt - raw + len) % len, sched = (this.tick - raw + len) % len;
+      if (ahead > 0 && ahead < len / 2 && ahead >= sched) ev._skip = true;
+      pat().events.push(ev);
+      this.held.set(b + ':' + p, { ev, raw });
+      rebuildIndex();
+    },
+    noteOff(b, p) {
+      const h = this.held.get(b + ':' + p); if (!h) return;
+      this.held.delete(b + ':' + p);
+      const len = this.len(), d = Math.round((this.position() - h.raw + len) % len);
+      h.ev.d = Math.max(STEP / 2, d);
+      SP.changed('pattern');
+    },
+
+    // ---- Step-Edit ----
+    stepToggle(b, p, step) {
+      const pt = pat(), t = step * STEP;
+      const i = pt.events.findIndex((e) => e.b === b && e.p === p && e.t >= t && e.t < t + STEP);
+      if (i >= 0) pt.events.splice(i, 1); else pt.events.push({ t, b, p, d: STEP });
+      rebuildIndex(); SP.changed('pattern');
+    },
+    hasStep(b, p, step) {
+      const t = step * STEP;
+      return pat().events.some((e) => e.b === b && e.p === p && e.t >= t && e.t < t + STEP);
+    },
+    clearPattern() { SP.history.snapshot('Pattern löschen'); pat().events = []; rebuildIndex(); SP.changed('pattern'); },
+    clearPadInPattern(b, p) {
+      SP.history.snapshot('Pad aus Pattern'); const pt = pat();
+      pt.events = pt.events.filter((e) => !(e.b === b && e.p === p)); rebuildIndex(); SP.changed('pattern');
+    },
+    setBars(n) {
+      const pt = pat(); if (n < pt.bars) SP.history.snapshot('Pattern kürzen');
+      pt.bars = n; pt.events = pt.events.filter((e) => e.t < lenOf(pt));
+      if (this.tick >= lenOf(pt)) this.tick = 0;
+      rebuildIndex(); SP.changed('pattern');
+    },
+    // Pattern verdoppeln (Inhalt kopieren) – nützlich zum Variieren
+    doubleBars() {
+      const pt = pat(); if (pt.bars >= 8) return;
+      const L = lenOf(pt); pt.events = pt.events.concat(pt.events.map((e) => Object.assign({}, e, { t: e.t + L })));
+      pt.bars *= 2; rebuildIndex(); SP.changed('pattern');
+    },
+    selectPattern(i) {
+      SP.state.pattern = i; this.held.clear();
+      if (this.tick >= this.len()) this.tick = 0;
+      rebuildIndex(); SP.bus.emit('pattern:selected', i);
+    },
+    quantizeAll() {
+      const q = SP.state.project.quantize; if (!q) return;
+      SP.history.snapshot('Quantisieren'); const pt = pat(), L = lenOf(pt);
+      pt.events.forEach((e) => (e.t = (Math.round(e.t / q) * q) % L)); rebuildIndex(); SP.changed('pattern');
+    },
+
+    // ---- Offline-Render (exakt, schneller als Echtzeit) ----
+    async render(loops) {
+      loops = loops || 1;
+      const pt = pat(), L = lenOf(pt), td = tickDur();
+      const sr = SP.audio.ensure().sampleRate;
+      const total = Math.ceil(loops * L * td * sr);
+      const off = new OfflineAudioContext(2, total, sr);
+      const eng = new SP.Engine(off, { live: false });
+      eng.syncFromProject();
+      const evs = pt.events.slice().sort((a, b) => a.t - b.t);
+      for (let l = 0; l < loops; l++) evs.forEach((ev) => {
+        eng.playPad(ev.b, ev.p, (l * L + ev.t) * td + swingOffset(ev.t, td), { dur: ev.d * td });
+      });
+      return await off.startRendering();
+    },
+    async exportWav() {
+      if (!pat().events.length) return SP.toast('Pattern ist leer');
+      SP.toast('Rendere …');
+      const buf = await this.render(1);
+      const P = SP.state.project;
+      await SP.exporter.saveWav(`${P.name}_P${String(SP.state.pattern + 1).padStart(2, '0')}_${P.bpm}bpm.wav`.replace(/[^\w.-]+/g, '_'), buf);
+    },
+    // Pattern als neues Sample auf das gewählte Pad (wie Resample, aber taktgenau)
+    async resampleToPad() {
+      if (!pat().events.length) return SP.toast('Pattern ist leer');
+      const buf = await this.render(1);
+      SP.history.snapshot('Pattern → Pad');
+      const id = SP.samples.add(buf, 'PTN' + (SP.state.pattern + 1) + ' ' + SP.state.project.bpm);
+      SP.samples.assign(SP.state.bank, SP.state.pad, id, { loop: true, mode: 'gate' });
+      SP.changed('pads');
+      SP.toast('Pattern auf ' + SP.util.padLabel(SP.state.bank, SP.state.pad));
+    },
+  });
+
+  function click(ctx, t, accent) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = accent ? 1800 : 1200;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+    o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.06);
+  }
+
+  SP.bus.on('project:loaded', () => { SP.state.pattern = Math.min(SP.state.pattern, SP.C.PATTERNS - 1); rebuildIndex(); });
+  SP.bus.on('project:changed', (w) => { if (w === 'undo' || w === 'pattern') rebuildIndex(); });
+})();
+
+/* ---- js/40-storage.js ---- */
+/* =====================================================================
+ * DUSTBOX – Lokale Speicherung (IndexedDB)
+ * Stores: projects (JSON), samples (Float32-Kanäle). Autosave.
+ * Hinweis: Daten liegen nur in diesem Browser auf diesem Gerät.
+ * ===================================================================== */
+(function () {
+  'use strict';
+  const SP = window.SP;
+  const DB_NAME = 'dustbox', DB_VER = 1;
+  let dbp = null, savedIds = new Set();
+
+  function open() {
+    if (dbp) return dbp;
+    dbp = new Promise((res, rej) => {
+      let r;
+      try { r = indexedDB.open(DB_NAME, DB_VER); } catch (e) { return rej(e); }
+      r.onupgradeneeded = () => {
+        const db = r.result;
+        if (!db.objectStoreNames.contains('projects')) db.createObjectStore('projects', { keyPath: 'id' });
+        if (!db.objectStoreNames.contains('samples')) db.createObjectStore('samples', { keyPath: 'id' });
+      };
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+    return dbp;
+  }
+  async function tx(store, mode, fn) {
+    const db = await open();
+    return new Promise((res, rej) => {
+      const t = db.transaction(store, mode), s = t.objectStore(store);
+      let out; const r = fn(s); if (r) r.onsuccess = () => (out = r.result);
+      t.oncomplete = () => res(out); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+    });
+  }
+  const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+
+  SP.storage = {
+    available: true,
+    async saveSample(id) {
+      if (savedIds.has(id)) return;
+      const s = SP.samples.get(id); if (!s) return;
+      const b = s.buffer, chs = [];
+      for (let c = 0; c < b.numberOfChannels; c++) chs.push(b.getChannelData(c).slice());
+      await tx('samples', 'readwrite', (st) => st.put({ id, name: s.name, sr: b.sampleRate, chs }));
+      savedIds.add(id);
+    },
+    async loadSample(id) {
+      if (SP.samples.get(id)) return true;
+      const rec = await tx('samples', 'readonly', (st) => st.get(id));
+      if (!rec) return false;
+      const b = new AudioBuffer({ numberOfChannels: rec.chs.length, length: rec.chs[0].length, sampleRate: rec.sr });
+      rec.chs.forEach((d, i) => b.copyToChannel(d, i));
+      SP.samples.add(b, rec.name, id); savedIds.add(id);
+      return true;
+    },
+    async saveProject() {
+      const P = SP.state.project;
+      for (const id of SP.samples.usedIds(P)) await this.saveSample(id);
+      await tx('projects', 'readwrite', (st) => st.put(JSON.parse(JSON.stringify(P))));
+      lsSet('dustbox:last', P.id);
+      SP.bus.emit('storage:saved');
+    },
+    async list() {
+      const all = (await tx('projects', 'readonly', (st) => st.getAll())) || [];
+      return all.map((p) => ({ id: p.id, name: p.name, modified: p.modified })).sort((a, b) => b.modified - a.modified);
+    },
+    async loadProject(id) {
+      const p = await tx('projects', 'readonly', (st) => st.get(id));
+      if (!p) throw new Error('Projekt nicht gefunden');
+      SP.model.migrate(p);
+      let missing = 0;
+      for (const sid of SP.samples.usedIds(p)) if (!(await this.loadSample(sid))) missing++;
+      SP.seq && SP.seq.playing && SP.seq.stop();
+      SP.state.project = p; SP.state.bank = 0; SP.state.pad = 0; SP.state.pattern = 0;
+      SP.history.clear();
+      SP.bus.emit('project:loaded');
+      lsSet('dustbox:last', id);
+      if (missing) SP.toast(missing + ' Sample(s) fehlen');
+      return p;
+    },
+    async deleteProject(id) { await tx('projects', 'readwrite', (st) => st.delete(id)); await this.gc(); },
+    // Nicht mehr referenzierte Samples löschen
+    async gc() {
+      const projects = (await tx('projects', 'readonly', (st) => st.getAll())) || [];
+      const used = SP.samples.usedIds(SP.state.project);
+      projects.forEach((p) => SP.samples.usedIds(p).forEach((id) => used.add(id)));
+      const keys = (await tx('samples', 'readonly', (st) => st.getAllKeys())) || [];
+      for (const k of keys) if (!used.has(k)) { await tx('samples', 'readwrite', (st) => st.delete(k)); savedIds.delete(k); }
+    },
+    async estimate() {
+      try { const e = await navigator.storage.estimate(); return e; } catch (e) { return null; }
+    },
+    lastId: () => lsGet('dustbox:last'),
+
+    async init() {
+      try {
+        await open();
+        try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
+      } catch (e) {
+        this.available = false; console.warn('IndexedDB nicht verfügbar', e); return;
+      }
+      const autosave = SP.util.debounce(() => this.saveProject().catch((e) => console.warn('Autosave', e)), 1500);
+      SP.bus.on('project:changed', autosave);
+    },
+  };
+})();
+
+/* ---- js/50-ui-kit.js ---- */
+/* =====================================================================
+ * DUSTBOX – UI-Bausteine: el(), Knob, Segment-Schalter, Toast
+ * ===================================================================== */
+(function () {
+  'use strict';
+  const SP = window.SP;
+  const { clamp } = SP.util;
+
+  // el('div.card#id', {onclick, title, ...}, [children | 'text'])
+  function el(sel, attrs, kids) {
+    const m = sel.match(/^([a-z0-9]+)?((?:[.#][\w-]+)*)$/i);
+    const n = document.createElement(m[1] || 'div');
+    (m[2].match(/[.#][\w-]+/g) || []).forEach((t) => (t[0] === '.' ? n.classList.add(t.slice(1)) : (n.id = t.slice(1))));
+    if (attrs) Object.keys(attrs).forEach((k) => {
+      const v = attrs[k];
+      if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+      else if (k === 'text') n.textContent = v;
+      else if (k === 'html') n.innerHTML = v;
+      else if (k === 'style') n.style.cssText = v;
+      else if (v !== false && v != null) n.setAttribute(k, v === true ? '' : v);
+    });
+    (kids || []).forEach((c) => c != null && n.append(c.nodeType ? c : document.createTextNode(c)));
+    return n;
+  }
+
+  function fmt(p, v) {
+    if (p.labels) return p.labels[Math.round(v)] || '';
+    if (p.fmt) return p.fmt(v);
+    if (p.unit === 'Hz') return v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 0 : 1) + 'k' : Math.round(v) + '';
+    if (p.unit === 'dB') return (v > 0 ? '+' : '') + Math.round(v);
+    if (p.unit === 's') return v < 1 ? Math.round(v * 1000) + 'ms' : v.toFixed(1) + 's';
+    if (p.step === 1) return Math.round(v) + '';
+    if (p.min === 0 && p.max === 1) return Math.round(v * 100) + '';
+    return (Math.abs(v) < 10 ? v.toFixed(1) : Math.round(v)) + '';
+  }
+  const toNorm = (p, v) => p.log ? Math.log(v / p.min) / Math.log(p.max / p.min) : (v - p.min) / (p.max - p.min);
+  const fromNorm = (p, n) => {
+    let v = p.log ? p.min * Math.pow(p.max / p.min, n) : p.min + n * (p.max - p.min);
+    if (p.step) v = Math.round(v / p.step) * p.step;
+    return clamp(v, p.min, p.max);
+  };
+
+  /**
+   * Drehregler. Vertikal ziehen = Wert ändern, Doppeltipp = Standardwert.
+   * p = { name, min, max, def, step?, log?, unit?, labels? }
+   */
+  function knob(p, value, onChange) {
+    const R = 20, C = 26, A0 = -135, A1 = 135;
+    const arc = (a0, a1) => {
+      const r = (a) => ((a - 90) * Math.PI) / 180;
+      const x0 = C + R * Math.cos(r(a0)), y0 = C + R * Math.sin(r(a0)), x1 = C + R * Math.cos(r(a1)), y1 = C + R * Math.sin(r(a1));
+      return `M${x0} ${y0} A${R} ${R} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1} ${y1}`;
+    };
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 52 52');
+    // Farben kommen aus dem CSS (.knob .trk/.va/.cap/.ptr) → Themes ohne JS-Änderung
+    svg.innerHTML = `<path class="trk" d="${arc(A0, A1)}" stroke-width="5" fill="none" stroke-linecap="round"/>
+      <path class="va" stroke-width="5" fill="none" stroke-linecap="round"/>
+      <circle class="cap" cx="26" cy="26" r="13.5"/><circle class="cap-hi" cx="26" cy="24.5" r="10"/>
+      <line class="ptr" x1="26" y1="26" x2="26" y2="15" stroke-width="2.5" stroke-linecap="round"/>`;
+    const vEl = el('span.v'), wrap = el('div.knob', { role: 'slider', tabindex: 0, 'aria-label': p.name }, [svg, vEl, el('span.n', { text: p.name })]);
+    let v = value, n = toNorm(p, v);
+    function draw() {
+      const a = A0 + n * (A1 - A0);
+      const va = svg.querySelector('.va');
+      if (n > 0.005) va.setAttribute('d', arc(A0, a)); else va.setAttribute('d', '');
+      svg.querySelector('.ptr').setAttribute('transform', `rotate(${a} 26 26)`);
+      vEl.textContent = fmt(p, v);
+      wrap.setAttribute('aria-valuetext', vEl.textContent);
+    }
+    function setN(nn, emit) {
+      n = clamp(nn, 0, 1); const nv = fromNorm(p, n);
+      if (p.step) n = toNorm(p, nv);
+      if (nv !== v) { v = nv; draw(); if (emit) { onChange(v); SP.bus.emit('ui:param', { name: p.name, text: fmt(p, v) }); } }
+    }
+    let sy = 0, sn = 0, lastTap = 0, pid = null;
+    wrap.addEventListener('pointerdown', (e) => {
+      const now = Date.now();
+      if (now - lastTap < 300) { setN(toNorm(p, p.def), true); lastTap = 0; return; }
+      lastTap = now; pid = e.pointerId; sy = e.clientY; sn = n;
+      wrap.setPointerCapture(pid); wrap.classList.add('active');
+      SP.bus.emit('ui:param', { name: p.name, text: fmt(p, v) });
+    });
+    wrap.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== pid) return;
+      const range = p.step ? Math.max(90, 18 * (p.max - p.min) / p.step) : 180;
+      setN(sn + (sy - e.clientY) / Math.min(range, 400), true);
+    });
+    const up = (e) => { if (e.pointerId === pid) { pid = null; wrap.classList.remove('active'); } };
+    wrap.addEventListener('pointerup', up); wrap.addEventListener('pointercancel', up);
+    wrap.addEventListener('keydown', (e) => {
+      const d = p.step ? p.step / (p.max - p.min) : 0.02;
+      if (e.key === 'ArrowUp' || e.key === 'ArrowRight') { setN(n + d, true); e.preventDefault(); }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') { setN(n - d, true); e.preventDefault(); }
+    });
+    wrap.set = (nv) => { v = nv; n = toNorm(p, v); draw(); };
+    draw();
+    return wrap;
+  }
+
+  // Segment-Schalter: options = [[value, label], ...]
+  function seg(options, value, onChange) {
+    const w = el('div.seg');
+    const bs = options.map(([val, label]) => {
+      const b = el('button.btn.sm', { text: label, onclick: () => { set(val); onChange(val); } });
+      b._v = val; w.append(b); return b;
+    });
+    function set(v) { bs.forEach((b) => b.classList.toggle('on', b._v === v)); }
+    set(value); w.set = set;
+    return w;
+  }
+
+  // Zwei-Schritt-Bestätigung ohne confirm() (im Artifact-Rahmen blockiert)
+  function confirmBtn(label, onYes, cls) {
+    const b = el('button.btn.sm' + (cls || ''), { text: label });
+    b.addEventListener('click', () => {
+      if (b.dataset.armed) { delete b.dataset.armed; b.textContent = label; onYes(); return; }
+      b.dataset.armed = '1'; b.textContent = 'Sicher?';
+      setTimeout(() => { if (b.dataset.armed) { delete b.dataset.armed; b.textContent = label; } }, 2500);
+    });
+    return b;
+  }
+
+  SP.ui = { el, knob, seg, confirmBtn, fmt };
+})();
+
+/* ---- js/51-ui-main.js ---- */
+/* =====================================================================
+ * DUSTBOX – Hauptoberfläche: Display, Transport, Bänke, Pads, FX-Busse,
+ * Schublade mit registrierten Tabs.
+ * ===================================================================== */
+(function () {
+  'use strict';
+  const SP = window.SP;
+  const { el, knob, seg } = SP.ui;
+  const U = SP.util;
+
+  const R = {}; // Referenzen auf DOM-Knoten
+
+  // ---------------------------------------------------------------- OLED
+  function buildOled() {
+    R.oBig = el('div.big'); R.oInfo = el('div.sm'); R.oPos = el('div.sm'); R.oMsg = el('div.msg');
+    R.oMeter = el('div.meter.hidden', null, [el('i')]);
+    return el('div.oled', { 'aria-live': 'polite' }, [R.oBig, R.oInfo, R.oPos, R.oMsg, R.oMeter]);
+  }
+  let msgT = 0;
+  SP.toast = (m) => { if (!R.oMsg) return; R.oMsg.textContent = m; clearTimeout(msgT); msgT = setTimeout(() => (R.oMsg.textContent = ''), 2600); };
+  SP.bus.on('ui:param', (d) => SP.toast(d.name.toUpperCase() + '  ' + d.text));
+
+  function refreshOled() {
+    const pad = SP.currentPad(), P = SP.state.project;
+    R.oBig.textContent = U.padLabel(SP.state.bank, SP.state.pad) + ' ' + (pad.sampleId ? pad.name : '— leer —');
+    R.oInfo.innerHTML = '';
+    R.oInfo.append(el('span', null, ['BPM ', el('b', { text: P.bpm })]), el('span', null, ['PTN ', el('b', { text: String(SP.state.pattern + 1).padStart(2, '0') })]),
+      el('span', null, ['BUS ', el('b', { text: ['DRY', '1', '2'][pad.bus] })]));
+  }
+  function posLoop() {
+    if (SP.seq.playing) {
+      const t = SP.seq.position(), PPQN = SP.C.PPQN;
+      const bar = Math.floor(t / (PPQN * 4)) + 1, beat = Math.floor((t % (PPQN * 4)) / PPQN) + 1;
+      R.oPos.textContent = '';
+      R.oPos.append(el('span', null, [SP.seq.recording ? '● REC ' : '▶ ', el('b', { text: bar + '.' + beat })]), el('span', { text: SP.state.project.patterns[SP.state.pattern].bars + ' TAKT' }));
+      SP.bus.emit('ui:frame', t);
+    } else if (!SP.recorder.active) {
+      R.oPos.textContent = '■ STOP';
+    }
+    requestAnimationFrame(posLoop);
+  }
+
+  // ----------------------------------------------------------- Transport
+  function buildLeft() {
+    const play = el('button.btn', { 'aria-label': 'Play', onclick: () => { SP.seq.toggle(); setTimeout(() => { if (!SP.audio.running) SP.toast('Audio blockiert · einmal auf ein Pad tippen'); }, 400); } }, [el('span.led'), 'PLAY']);
+    const rec = el('button.btn.rec', { 'aria-label': 'Pattern aufnehmen', onclick: () => SP.seq.toggleRec() }, [el('span.led'), 'REC']);
+    const stop = el('button.btn', { onclick: () => { SP.seq.stop(); SP.recorder.active && SP.recorder.stop(); } }, ['STOP']);
+    R.play = play; R.rec = rec;
+
+    const bpmK = knob({ name: 'BPM', min: 40, max: 200, def: 90, step: 1 }, SP.state.project.bpm, (v) => { SP.state.project.bpm = v; SP.changed('bpm'); refreshOled(); });
+    R.bpmK = bpmK;
+    let taps = [];
+    const tap = el('button.btn.sm', { text: 'TAP', onclick: () => {
+      const now = performance.now(); taps = taps.filter((t) => now - t < 2500); taps.push(now);
+      if (taps.length >= 3) {
+        const d = (taps[taps.length - 1] - taps[0]) / (taps.length - 1);
+        SP.state.project.bpm = U.clamp(Math.round(60000 / d), 40, 200); bpmK.set(SP.state.project.bpm); SP.changed('bpm'); refreshOled();
+      }
+    } });
+    const swingK = knob({ name: 'Swing', min: 0, max: 0.6, def: 0, fmt: (v) => Math.round((v / 0.6) * 100) + '%' }, SP.state.project.swing, (v) => { SP.state.project.swing = v; SP.changed('swing'); });
+    R.swingK = swingK;
+
+    const sIn = el('button.btn.rec', { onclick: () => SP.recorder.toggle('input') }, [el('span.led'), 'SAMPLE']);
+    const sRs = el('button.btn.rec', { onclick: () => SP.recorder.toggle('resample') }, [el('span.led'), 'RESAMPLE']);
+    R.sIn = sIn; R.sRs = sRs;
+
+    R.banks = el('div.banks');
+    SP.C.BANK_NAMES.forEach((n, i) => {
+      R.banks.append(el('button.btn', { text: n, 'aria-label': 'Bank ' + n, onclick: () => { SP.state.bank = i; SP.bus.emit('bank:selected', i); } }));
+    });
+
+    const mv = knob({ name: 'Master', min: 0, max: 1.2, def: 0.9 }, SP.state.project.master.vol, (v) => { SP.state.project.master.vol = v; SP.changed('master'); });
+    R.masterK = mv;
+    R.undo = el('button.btn.sm', { text: 'UNDO', onclick: () => SP.history.undo(), disabled: true });
+
+    return el('div.left.col', null, [
+      el('div', null, [buildOled()]),
+      el('div.card', null, [
+        el('div.transport', null, [play, rec, stop]),
+        el('div.row', { style: 'margin-top:6px;flex-wrap:nowrap' }, [
+          el('div.knobs', { style: 'grid-template-columns:repeat(3,minmax(0,1fr));flex:1' }, [bpmK, swingK, mv]),
+          el('div', { style: 'display:flex;flex-direction:column;gap:6px' }, [tap, R.undo]),
+        ]),
+      ]),
+      el('div.card', null, [
+        el('div.row', { style: 'flex-wrap:nowrap' }, [sIn, sRs]),
+        SP.host === 'artifact' ? el('div.hint', { style: 'margin-top:4px', text: 'Mikro-Sampling nur in der gehosteten Version.' }) : null,
+        el('div.lbl', { text: 'Bank', style: 'margin:8px 0 6px' }), R.banks,
+      ]),
+    ]);
+  }
+  function refreshBanks() {
+    Array.from(R.banks.children).forEach((b, i) => {
+      b.classList.toggle('on', i === SP.state.bank);
+      b.classList.toggle('has', SP.state.project.banks[i].pads.some((p) => p.sampleId));
+    });
+  }
+
+  // ---------------------------------------------------------------- Pads
+  function buildPads() {
+    R.padEls = [];
+    const grid = el('div.padgrid', { role: 'group', 'aria-label': 'Pads' });
+    // Reihenfolge wie Hardware: 13–16 oben, 1–4 unten
+    const order = [12, 13, 14, 15, 8, 9, 10, 11, 4, 5, 6, 7, 0, 1, 2, 3];
+    order.forEach((i) => {
+      const nm = el('span.nm'), num = el('span.num'), tags = el('span.tags');
+      const p = el('button.pad', { 'aria-label': 'Pad ' + (i + 1) }, [num, nm, el('span.bar'), tags]);
+      p._i = i; p._nm = nm; p._num = num; p._tags = tags;
+      R.padEls[i] = p;
+      p.addEventListener('pointerdown', (e) => { e.preventDefault(); p.setPointerCapture(e.pointerId); padDown(i); });
+      const up = () => padUp(i);
+      p.addEventListener('pointerup', up); p.addEventListener('pointercancel', up);
+      p.addEventListener('contextmenu', (e) => e.preventDefault());
+      grid.append(p);
+    });
+    return el('div.pads', null, [grid]);
+  }
+  const held = new Set();
+  function padDown(i) {
+    SP.audio.ensure();
+    const b = SP.state.bank, pad = SP.getPad(b, i), eng = SP.audio.engine;
+    if (SP.state.pad !== i) { SP.state.pad = i; SP.bus.emit('pad:selected', i); }
+    if (!pad.sampleId) return;
+    if (pad.loop && pad.mode === 'oneshot' && eng.isPlaying(b, i)) { eng.releasePad(b, i); return; }
+    eng.playPad(b, i, 0);
+    held.add(i);
+    SP.seq.noteOn(b, i);
+    SP.bus.emit('pad:trigger', { b, p: i });
+  }
+  function padUp(i) {
+    if (!held.has(i)) return; held.delete(i);
+    const b = SP.state.bank, pad = SP.getPad(b, i);
+    if (pad.mode === 'gate') SP.audio.engine.releasePad(b, i);
+    SP.seq.noteOff(b, i);
+  }
+  function refreshPads() {
+    const b = SP.state.bank;
+    R.padEls.forEach((p, i) => {
+      const pad = SP.getPad(b, i);
+      p._num.textContent = U.padLabel(b, i);
+      p._nm.textContent = pad.sampleId ? pad.name : 'leer';
+      p.classList.toggle('empty', !pad.sampleId);
+      p.classList.toggle('sel', i === SP.state.pad);
+      p.classList.toggle('b1', pad.bus === 1); p.classList.toggle('b2', pad.bus === 2);
+      p._tags.textContent = [pad.mode === 'gate' ? 'G' : '', pad.loop ? 'L' : '', pad.reverse ? 'R' : ''].join(' ').trim();
+    });
+  }
+  SP.bus.on('voice:start', ({ b, p }) => { if (b === SP.state.bank && R.padEls[p]) R.padEls[p].classList.add('lit'); });
+  SP.bus.on('voice:end', ({ b, p }) => {
+    if (b === SP.state.bank && R.padEls[p] && !(SP.audio.engine && SP.audio.engine.isPlaying(b, p))) R.padEls[p].classList.remove('lit');
+  });
+
+  // ------------------------------------------------------------ FX-Busse
+  function buildBus(i) {
+    const conf = () => SP.state.project.buses[i];
+    const card = el('div.card.bus' + (i === 1 ? '.b2' : ''));
+    const onBtn = el('button.btn.sm', { onclick: () => { conf().on = !conf().on; SP.changed('bus'); renderBus(); } }, [el('span.led'), 'FX']);
+    onBtn.style.setProperty('--c', i === 0 ? 'var(--b1)' : 'var(--b2)');
+    const sel = el('div.fxsel'), knobs = el('div.knobs');
+    const info = el('span.hint', { style: 'font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis' });
+    const route = el('button.btn.sm', { text: 'Bank hierher', title: 'Alle Pads der aktuellen Bank auf diesen Bus legen', onclick: () => {
+      SP.history.snapshot('Bank → BUS ' + (i + 1));
+      SP.state.project.banks[SP.state.bank].pads.forEach((p) => (p.bus = i + 1));
+      SP.changed('pads'); SP.toast('Bank ' + SP.C.BANK_NAMES[SP.state.bank] + ' → BUS ' + (i + 1));
+    } });
+    route.textContent = 'Bank ↦';
+    card.append(el('div.row', { style: 'justify-content:space-between;flex-wrap:nowrap' }, [
+      el('h3', { style: 'flex:1;min-width:0' }, [el('span.dot'), 'BUS ' + (i + 1), el('span.bn', { text: SP.C.BUS_NAMES[i] }), info]), route, onBtn]), sel, knobs);
+    card._info = () => {
+      // Bus 2 hört auch alles von Bus 1 (Serie)
+      const pads = SP.state.project.banks[SP.state.bank].pads.filter((p) => p.sampleId);
+      const n = pads.filter((p) => (i === 0 ? p.bus === 1 : p.bus >= 1)).length;
+      info.textContent = n ? n + ' Pads' : 'leer';
+      info.title = n ? n + ' Pads der Bank ' + SP.C.BANK_NAMES[SP.state.bank] + ' laufen durch diesen Bus' : 'Kein Pad dieser Bank läuft durch diesen Bus';
+      info.style.color = n ? '' : 'var(--warn)';
+    };
+    function renderBus() {
+      card._info();
+      const c = conf();
+      onBtn.classList.toggle('on', !!c.on);
+      sel.innerHTML = '';
+      SP.fxForBus(i).forEach((d) => sel.append(el('button.btn' + (d.id === c.fx ? '.on' : ''), { text: d.short || d.name, onclick: () => {
+        if (c.fx !== d.id) { c.fx = d.id; c.params = {}; c.on = true; SP.changed('bus'); renderBus(); }
+      } })));
+      knobs.innerHTML = '';
+      const def = SP.fx.get(c.fx); if (!def) return;
+      def.params.forEach((p) => {
+        const val = c.params[p.id] !== undefined ? c.params[p.id] : p.def;
+        knobs.append(knob(p, val, (v) => { c.params[p.id] = v; SP.audio.engine && SP.audio.engine.buses[i].setParam(p.id, v); SP.changed('busparam'); }));
+      });
+    }
+    renderBus();
+    card._render = renderBus;
+    return card;
+  }
+  function buildRight() {
+    R.bus = [buildBus(0), buildBus(1)];
+    return el('div.right.col', null, [R.bus[0], R.bus[1]]);
+  }
+
+  // ------------------------------------------------------------ Schublade
+  function buildDrawer() {
+    const tabs = el('div.tabs'), body = el('div.tabbody');
+    let cur = null; const panes = {};
+    const toggle = el('button.btn.sm', { text: '▾', 'aria-label': 'Editor ein-/ausklappen', style: 'margin-left:auto', onclick: () => setOpen(!R.dev.classList.contains('drawer-open')) });
+    function setOpen(o) { R.dev.classList.toggle('drawer-open', o); toggle.textContent = o ? '▾' : '▴'; SP.bus.emit('ui:resize'); }
+    function show(id) {
+      cur = id; setOpen(true);
+      Array.from(tabs.querySelectorAll('[data-tab]')).forEach((b) => b.classList.toggle('on', b.dataset.tab === id));
+      Object.keys(panes).forEach((k) => panes[k].classList.toggle('hidden', k !== id));
+      const t = SP.tabs.get(id); t && t.onShow && t.onShow();
+      SP.bus.emit('ui:resize');
+    }
+    SP.tabs.all().sort((a, b) => (a.order || 0) - (b.order || 0)).forEach((t) => {
+      tabs.append(el('button.btn.sm', { text: t.label, 'data-tab': t.id, onclick: () => (cur === t.id && R.dev.classList.contains('drawer-open') ? setOpen(false) : show(t.id)) }));
+      const pane = el('div.hidden'); panes[t.id] = pane; body.append(pane);
+      t.render(pane);
+    });
+    tabs.append(toggle);
+    SP.ui.showTab = show;
+    R.firstTab = SP.tabs.all().sort((a, b) => (a.order || 0) - (b.order || 0))[0];
+    return el('div.drawer', null, [tabs, body]);
+  }
+
+  // --------------------------------------------------------------- Build
+  SP.ui.mount = function (root) {
+    root.innerHTML = '';
+    R.dev = el('div.dev.drawer-open', null, [buildLeft(), buildPads(), buildRight(), buildDrawer()]);
+    const drop = el('div.drop', { text: 'Audio hier ablegen' });
+    root.append(R.dev, drop);
+    // Drag & Drop (Mac/Files-App Split View)
+    let dc = 0;
+    window.addEventListener('dragenter', (e) => { e.preventDefault(); dc++; drop.classList.add('on'); });
+    window.addEventListener('dragleave', () => { if (--dc <= 0) { dc = 0; drop.classList.remove('on'); } });
+    window.addEventListener('dragover', (e) => e.preventDefault());
+    window.addEventListener('drop', (e) => { e.preventDefault(); dc = 0; drop.classList.remove('on'); SP.samples.importFiles(e.dataTransfer.files); });
+    // Erste Berührung entsperrt Audio (iOS)
+    // iOS gibt Audio nur bei touchend/click frei, nicht bei touchstart.
+    // Darum bei jeder Geste versuchen, bis Kontext UND Stille-Loop laufen.
+    const unlock = () => {
+      SP.audio.ensure();
+      if (SP.audio.running && SP.audio.html && !SP.audio.html.paused)
+        ['pointerup', 'touchend', 'click', 'keydown'].forEach((ev) => window.removeEventListener(ev, unlock, true));
+    };
+    ['pointerup', 'touchend', 'click', 'keydown'].forEach((ev) => window.addEventListener(ev, unlock, true));
+
+    refreshAll();
+    if (R.firstTab) SP.ui.showTab(R.firstTab.id);
+    requestAnimationFrame(posLoop);
+  };
+
+  function refreshAll() {
+    refreshOled(); refreshBanks(); refreshPads();
+    if (R.bus) R.bus.forEach((b) => b._info());
+    if (R.bus) R.bus.forEach((b) => b._render());
+    R.bpmK && R.bpmK.set(SP.state.project.bpm);
+    R.swingK && R.swingK.set(SP.state.project.swing);
+    R.masterK && R.masterK.set(SP.state.project.master.vol);
+  }
+  SP.ui.refreshAll = refreshAll;
+
+  SP.bus.on('pad:selected', () => { refreshPads(); refreshOled(); });
+  SP.bus.on('bank:selected', () => { refreshBanks(); refreshPads(); refreshOled(); SP.bus.emit('pad:selected', SP.state.pad); });
+  SP.bus.on('project:changed', (w) => { if (R.dev && w !== 'busparam' && w !== 'bpm' && w !== 'swing' && w !== 'master') { refreshPads(); refreshBanks(); refreshOled(); R.bus && R.bus.forEach((b) => b._info()); } });
+  SP.bus.on('bank:selected', () => R.bus && R.bus.forEach((b) => b._info()));
+  SP.bus.on('project:loaded', () => R.dev && refreshAll());
+  SP.bus.on('pattern:selected', () => R.dev && refreshOled());
+  SP.bus.on('history:changed', () => { if (R.undo) { R.undo.disabled = !SP.history.canUndo(); R.undo.title = SP.history.lastLabel(); } });
+  SP.bus.on('seq:state', (s) => { if (!R.play) return; R.play.classList.toggle('on', s.playing); R.rec.classList.toggle('on', s.recording); });
+  SP.bus.on('rec:state', (s) => {
+    if (!R.sIn) return;
+    R.sIn.classList.toggle('on', s.mode === 'input'); R.sRs.classList.toggle('on', s.mode === 'resample');
+    R.oMeter.classList.toggle('hidden', !s.mode);
+    if (s.mode) SP.toast((s.mode === 'input' ? 'SAMPLING' : 'RESAMPLING') + ' → ' + U.padLabel(s.target[0], s.target[1]));
+  });
+  SP.bus.on('rec:level', (d) => {
+    if (!R.oMeter) return;
+    R.oMeter.firstChild.style.width = Math.min(100, Math.sqrt(d.level) * 100) + '%';
+    R.oPos.textContent = '● ' + d.sec.toFixed(1) + ' s';
+  });
+})();
+
+/* ---- js/52-ui-editor.js ---- */
+/* =====================================================================
+ * DUSTBOX – Tab „Pad“: Wellenform, Start/Ende, Chop, Pad-Parameter
+ * ===================================================================== */
+(function () {
+  'use strict';
+  const SP = window.SP;
+  const { el, knob, seg, confirmBtn } = SP.ui;
+  const U = SP.util;
+
+  let root, wave, cv, emptyMsg, paramsEl, markerBtn, zoomBtn;
+  let markers = [], markerMode = false, zoom = false, clip = null;
+  const view = () => {
+    const p = SP.currentPad();
+    if (!zoom || !p.sampleId) return [0, 1];
+    const s = Math.min(p.start, p.end), e = Math.max(p.start, p.end), pad = (e - s) * 0.05;
+    return [Math.max(0, s - pad), Math.min(1, e + pad)];
+  };
+
+  function draw() {
+    if (!cv || !root || root.classList.contains('hidden')) return;
+    const p = SP.currentPad(), dpr = window.devicePixelRatio || 1;
+    const W = cv.clientWidth, H = cv.clientHeight;
+    if (!W || !H) return;
+    cv.width = W * dpr; cv.height = H * dpr;
+    const g = cv.getContext('2d'); g.scale(dpr, dpr); g.clearRect(0, 0, W, H);
+    emptyMsg.classList.toggle('hidden', !!p.sampleId);
+    if (!p.sampleId) return;
+    const [v0, v1] = view(), s = SP.samples.get(p.sampleId);
+    const x = (f) => ((f - v0) / (v1 - v0)) * W;
+    const peaks = SP.samples.peaks(p.sampleId, 2000);
+    const ink = getComputedStyle(document.documentElement).getPropertyValue('--oled-ink').trim() || '#bff5dc';
+    g.fillStyle = ink; g.globalAlpha = 0.9;
+    for (let px = 0; px < W; px++) {
+      const f = v0 + (px / W) * (v1 - v0), i = Math.min(peaks.length - 1, Math.floor(f * peaks.length));
+      const h = Math.max(1, peaks[i] * (H / 2 - 6));
+      g.fillRect(px, H / 2 - h, 1, h * 2);
+    }
+    g.globalAlpha = 1;
+    const a = Math.min(p.start, p.end), b = Math.max(p.start, p.end);
+    g.fillStyle = 'rgba(11,13,12,.72)';
+    g.fillRect(0, 0, Math.max(0, x(a)), H); g.fillRect(x(b), 0, W - x(b), H);
+    // Handles
+    [[a, 'S'], [b, 'E']].forEach(([f, t]) => {
+      const xx = x(f); g.fillStyle = '#ffcf4d'; g.fillRect(xx - 1, 0, 2, H);
+      g.fillRect(t === 'S' ? xx : xx - 16, 0, 16, 16); g.fillStyle = '#111'; g.font = '11px sans-serif'; g.fillText(t, t === 'S' ? xx + 4 : xx - 12, 12);
+    });
+    // Marker
+    g.fillStyle = '#ff5aa5';
+    markers.forEach((m, i) => { const xx = x(m); g.fillRect(xx - 1, 16, 2, H - 16); g.fillText(String(i + 2), xx + 3, H - 6); });
+    // Info
+    g.fillStyle = ink; g.font = '12px ui-monospace, monospace';
+    const dur = (b - a) * s.buffer.duration;
+    g.fillText(dur.toFixed(3) + ' s  ·  ' + s.buffer.sampleRate / 1000 + ' kHz' + (markers.length ? '  ·  ' + (markers.length + 1) + ' Slices' : ''), 8, H - 6);
+  }
+
+  function bindWave() {
+    let drag = null, pid = null;
+    const frac = (e) => { const r = cv.getBoundingClientRect(), [v0, v1] = view(); return U.clamp(v0 + ((e.clientX - r.left) / r.width) * (v1 - v0), 0, 1); };
+    wave.addEventListener('pointerdown', (e) => {
+      const p = SP.currentPad(); if (!p.sampleId) return;
+      const f = frac(e), r = cv.getBoundingClientRect(), [v0, v1] = view();
+      const px = (ff) => ((ff - v0) / (v1 - v0)) * r.width, ex = e.clientX - r.left;
+      const a = Math.min(p.start, p.end), b = Math.max(p.start, p.end);
+      if (markerMode) {
+        const near = markers.findIndex((m) => Math.abs(px(m) - ex) < 18);
+        if (near >= 0) markers.splice(near, 1); else if (f > a && f < b) markers.push(f);
+        markers.sort((x, y) => x - y); draw(); return;
+      }
+      drag = Math.abs(px(a) - ex) <= Math.abs(px(b) - ex) ? 'start' : 'end';
+      pid = e.pointerId; wave.setPointerCapture(pid);
+      SP.history.snapshot('Start/Ende');
+      move(e);
+    });
+    function move(e) {
+      if (!drag || e.pointerId !== pid) return;
+      const p = SP.currentPad(), f = frac(e);
+      if (drag === 'start') p.start = Math.min(f, p.end - 0.0005); else p.end = Math.max(f, p.start + 0.0005);
+      draw();
+    }
+    wave.addEventListener('pointermove', move);
+    const up = (e) => {
+      if (e.pointerId !== pid || !drag) return; drag = null;
+      markers = markers.filter((m) => m > SP.currentPad().start && m < SP.currentPad().end);
+      SP.changed('padparam'); audition();
+    };
+    wave.addEventListener('pointerup', up); wave.addEventListener('pointercancel', up);
+  }
+
+  function audition() { SP.audio.ensure(); SP.audio.engine.playPad(SP.state.bank, SP.state.pad, 0, { dur: 4 }); }
+
+  function renderParams() {
+    const p = SP.currentPad();
+    paramsEl.innerHTML = '';
+    if (!p.sampleId) { paramsEl.append(el('p.note', { html: 'Leeres Pad. Lade ein Sample mit <b>Import</b>, ziehe Dateien hierher oder nimm mit <b>SAMPLE</b>/<b>RESAMPLE</b> auf.' })); return; }
+    const set = (k) => (v) => { p[k] = v; SP.changed('padparam'); };
+    paramsEl.append(
+      el('div.knobs.k6', null, [
+        knob({ name: 'Level', min: 0, max: 1.2, def: 0.8 }, p.vol, set('vol')),
+        knob({ name: 'Pan', min: -1, max: 1, def: 0, fmt: (v) => (Math.abs(v) < 0.02 ? 'C' : (v < 0 ? 'L' : 'R') + Math.round(Math.abs(v) * 50)) }, p.pan, set('pan')),
+        knob({ name: 'Pitch', min: -24, max: 24, def: 0, step: 1, fmt: (v) => (v > 0 ? '+' : '') + v }, p.pitch, set('pitch')),
+        knob({ name: 'Fine', min: -50, max: 50, def: 0, step: 1, fmt: (v) => (v > 0 ? '+' : '') + v + 'ct' }, p.fine, set('fine')),
+        knob({ name: 'Attack', min: 0, max: 1, def: 0, unit: 's' }, p.attack, set('attack')),
+        knob({ name: 'Release', min: 0.005, max: 2, def: 0.01, unit: 's', log: true }, p.release, set('release')),
+      ]),
+      el('div.toolbar', null, [
+        seg([['oneshot', 'One-Shot'], ['gate', 'Gate']], p.mode, (v) => { p.mode = v; SP.changed('padparam'); }),
+        toggleBtn('Loop', () => p.loop, (v) => (p.loop = v)),
+        toggleBtn('Reverse', () => p.reverse, (v) => (p.reverse = v)),
+      ]),
+      el('div.toolbar', null, [
+        el('span.lbl', { text: 'Bus' }),
+        seg([[0, 'DRY'], [1, 'BUS 1+2'], [2, 'BUS 2']], p.bus, (v) => { p.bus = v; SP.changed('padparam'); }),
+        el('span.lbl', { text: 'Mute-Gr.' }),
+        seg([[0, '–'], [1, '1'], [2, '2'], [3, '3']], p.muteGroup, (v) => { p.muteGroup = v; SP.changed('padparam'); }),
+      ]),
+    );
+  }
+  function toggleBtn(label, get, setv) {
+    const b = el('button.btn.sm', null, [el('span.led'), label]);
+    b.classList.toggle('on', get());
+    b.addEventListener('click', () => { setv(!get()); b.classList.toggle('on', get()); SP.changed('padparam'); });
+    return b;
+  }
+
+  function render(pane) {
+    root = pane;
+    cv = el('canvas'); emptyMsg = el('div.empty', { text: 'Kein Sample · Import oder SAMPLE drücken' });
+    wave = el('div.wave', null, [cv, emptyMsg]);
+    bindWave();
+    const file = el('input', { type: 'file', accept: 'audio/*,.wav,.aif,.aiff,.mp3,.m4a,.flac,.caf', multiple: true, class: 'hidden', onchange: (e) => { SP.samples.importFiles(e.target.files); e.target.value = ''; } });
+    markerBtn = el('button.btn.sm', { onclick: () => { markerMode = !markerMode; markerBtn.classList.toggle('on', markerMode); SP.toast(markerMode ? 'MARKER: tippe in die Wellenform' : 'MARKER aus'); } }, [el('span.led'), 'Marker']);
+    zoomBtn = el('button.btn.sm', { onclick: () => { zoom = !zoom; zoomBtn.classList.toggle('on', zoom); draw(); } }, [el('span.led'), 'Zoom']);
+    const sens = { v: 0.5 };
+    const tools1 = el('div.toolbar', null, [
+      el('button.btn.sm', { text: 'Import', onclick: () => file.click() }), file,
+      el('button.btn.sm', { text: '▶ Hören', onclick: audition }),
+      el('button.btn.sm', { text: 'Auto-Trim', onclick: () => {
+        const p = SP.currentPad(); if (!p.sampleId) return; SP.history.snapshot('Trim');
+        [p.start, p.end] = SP.samples.findTrim(p.sampleId, -50); SP.changed('padparam'); draw();
+      } }),
+      zoomBtn,
+      el('span.sep'),
+      el('button.btn.sm', { text: 'Kopieren', onclick: () => { clip = U.deepClone(SP.currentPad()); SP.toast('Pad kopiert'); } }),
+      el('button.btn.sm', { text: 'Einfügen', onclick: () => {
+        if (!clip) return SP.toast('Zwischenablage leer');
+        SP.history.snapshot('Pad einfügen'); SP.state.project.banks[SP.state.bank].pads[SP.state.pad] = U.deepClone(clip); SP.changed('pads');
+      } }),
+      el('button.btn.sm', { text: 'WAV', title: 'Pad-Ausschnitt als WAV', onclick: exportPad }),
+      confirmBtn('Löschen', () => { SP.history.snapshot('Pad löschen'); SP.samples.clearPad(SP.state.bank, SP.state.pad); SP.changed('pads'); }),
+    ]);
+    const tools2 = el('div.toolbar', null, [
+      el('span.lbl', { text: 'Chop' }),
+      ...[2, 4, 8, 16].map((n) => el('button.btn.sm', { text: '÷' + n, onclick: () => { SP.samples.chopEqual(SP.state.bank, SP.state.pad, n); markers = []; } })),
+      el('span.sep'),
+      markerBtn,
+      el('button.btn.sm', { text: 'Transienten', onclick: () => {
+        const p = SP.currentPad(); if (!p.sampleId) return;
+        markers = SP.samples.detectOnsets(p.sampleId, Math.min(p.start, p.end), Math.max(p.start, p.end), sens.v).filter((m) => m > p.start + 0.001).slice(0, 63);
+        SP.toast(markers.length + ' Transienten gefunden'); draw();
+      } }),
+      el('div', { style: 'width:60px' }, [knob({ name: 'Empf.', min: 0, max: 1, def: 0.5 }, 0.5, (v) => (sens.v = v))]),
+      el('button.btn.sm', { text: 'Chop an Markern', onclick: () => { if (!markers.length) return SP.toast('Erst Marker setzen'); SP.samples.chop(SP.state.bank, SP.state.pad, markers); markers = []; draw(); } }),
+      el('button.btn.sm', { text: 'Marker leeren', onclick: () => { markers = []; draw(); } }),
+    ]);
+    tools2.querySelector('.knob').style.cssText = 'transform:scale(.75);margin:-8px 0';
+    paramsEl = el('div');
+    pane.append(el('div.ed', null, [
+      el('div', null, [wave, tools1, tools2, el('p.hint', { text: 'Ziehen setzt Start/Ende (nächster Griff). Chop verteilt die Slices ab dem gewählten Pad auf die folgenden Pads.' })]),
+      paramsEl,
+    ]));
+    refresh();
+    if (window.ResizeObserver) { const ro = new ResizeObserver(() => draw()); ro.observe(wave); }
+  }
+
+  async function exportPad() {
+    const p = SP.currentPad(); if (!p.sampleId) return;
+    const src = SP.samples.buffer(p.sampleId), a = Math.floor(Math.min(p.start, p.end) * src.length), b = Math.floor(Math.max(p.start, p.end) * src.length);
+    const out = new AudioBuffer({ numberOfChannels: src.numberOfChannels, length: Math.max(1, b - a), sampleRate: src.sampleRate });
+    for (let c = 0; c < src.numberOfChannels; c++) { const d = src.getChannelData(c).slice(a, b); if (p.reverse) d.reverse(); out.copyToChannel(d, c); }
+    await SP.exporter.saveWav((U.padLabel(SP.state.bank, SP.state.pad) + '_' + p.name).replace(/[^\w.-]+/g, '_') + '.wav', out);
+  }
+
+  function refresh() { if (!root) return; renderParams(); draw(); }
+
+  SP.tabs.register({ id: 'pad', label: 'PAD', order: 10, render, onShow: () => requestAnimationFrame(draw) });
+  SP.bus.on('pad:selected', () => { markers = []; refresh(); });
+  SP.bus.on('project:loaded', refresh);
+  SP.bus.on('project:changed', (w) => { if (w === 'pads' || w === 'undo') refresh(); });
+  SP.bus.on('ui:resize', () => requestAnimationFrame(draw));
+})();
+
+/* ---- js/53-ui-seq.js ---- */
+/* =====================================================================
+ * DUSTBOX – Tab „Sequencer“: Pattern-Auswahl, Länge, Quantisierung,
+ * Step-Raster, Export
+ * ===================================================================== */
+(function () {
+  'use strict';
+  const SP = window.SP;
+  const { el, seg, confirmBtn } = SP.ui;
+  const U = SP.util;
+  let root, patGrid, barsSeg, pageRow, steps, page = 0, follow = true, lastCol = -1;
+
+  const pat = () => SP.state.project.patterns[SP.state.pattern];
+
+  function renderPatGrid() {
+    patGrid.innerHTML = '';
+    SP.state.project.patterns.forEach((pt, i) => patGrid.append(el('button.btn' + (i === SP.state.pattern ? '.on' : '') + (pt.events.length ? '.has' : ''), {
+      text: String(i + 1), 'aria-label': 'Pattern ' + (i + 1), onclick: () => { SP.seq.selectPattern(i); page = 0; refresh(); },
+    })));
+  }
+  function renderPages() {
+    pageRow.innerHTML = '';
+    const bars = pat().bars;
+    if (page >= bars) page = 0;
+    pageRow.append(el('span.lbl', { text: 'Takt' }));
+    for (let i = 0; i < bars; i++) pageRow.append(el('button.btn.sm' + (i === page ? '.on' : ''), { text: String(i + 1), onclick: () => { page = i; renderSteps(); renderPages(); } }));
+    const fb = el('button.btn.sm' + (follow ? '.on' : ''), { onclick: () => { follow = !follow; fb.classList.toggle('on', follow); } }, [el('span.led'), 'Folgen']);
+    pageRow.append(fb);
+  }
+  function rows() {
+    const seen = new Map();
+    pat().events.forEach((e) => seen.set(e.b + ':' + e.p, [e.b, e.p]));
+    seen.set(SP.state.bank + ':' + SP.state.pad, [SP.state.bank, SP.state.pad]);
+    return Array.from(seen.values()).sort((a, b) => a[0] * 16 + a[1] - (b[0] * 16 + b[1]));
+  }
+  function renderSteps() {
+    steps.innerHTML = ''; lastCol = -1;
+    rows().forEach(([b, p]) => {
+      const pad = SP.getPad(b, p), sel = b === SP.state.bank && p === SP.state.pad;
+      const c = ['var(--b0)', 'var(--b1)', 'var(--b2)'][pad.bus];
+      steps.append(el('div.rl' + (sel ? '.sel' : ''), { title: pad.name, onclick: () => { SP.state.bank = b; SP.bus.emit('bank:selected', b); SP.state.pad = p; SP.bus.emit('pad:selected', p); } },
+        [U.padLabel(b, p) + ' ' + (pad.sampleId ? pad.name : '')]));
+      for (let s = 0; s < 16; s++) {
+        const step = page * 16 + s, on = SP.seq.hasStep(b, p, step);
+        const st = el('button.st' + (s % 4 === 0 ? '.q' : '') + (on ? '.on' : ''), { 'aria-label': U.padLabel(b, p) + ' Step ' + (step + 1), 'data-col': s });
+        st.style.setProperty('--c', c);
+        st.addEventListener('click', () => { SP.seq.stepToggle(b, p, step); st.classList.toggle('on', SP.seq.hasStep(b, p, step)); renderPatGrid(); });
+        steps.append(st);
+      }
+    });
+  }
+  function refresh() {
+    if (!root) return;
+    renderPatGrid(); barsSeg.set(pat().bars); renderPages(); renderSteps();
+    qSeg.value = String(SP.state.project.quantize); metro.classList.toggle('on', SP.state.project.metronome);
+  }
+
+  let qSeg, metro;
+  function render(pane) {
+    root = pane;
+    patGrid = el('div.patgrid');
+    barsSeg = seg([[1, '1'], [2, '2'], [4, '4'], [8, '8']], pat().bars, (v) => { SP.seq.setBars(v); refresh(); });
+    qSeg = el('select.sel', { 'aria-label': 'Quantisierung', onchange: (e) => { SP.state.project.quantize = +e.target.value; SP.changed('quant'); } });
+    [['0', 'Quant. aus'], ['48', '1/8'], ['24', '1/16'], ['16', '1/16T'], ['12', '1/32']].forEach(([v, l]) => qSeg.append(el('option', { value: v, text: l })));
+    metro = el('button.btn.sm', { onclick: () => { SP.state.project.metronome = !SP.state.project.metronome; metro.classList.toggle('on', SP.state.project.metronome); SP.changed('metro'); } }, [el('span.led'), 'Metronom']);
+    pageRow = el('div.row', { style: 'margin-top:10px' });
+    steps = el('div.steps');
+    pane.append(
+      el('div.cols2', null, [
+        el('div', null, [el('div.lbl', { text: 'Pattern', style: 'margin-bottom:6px' }), patGrid]),
+        el('div', null, [
+          el('div.seqtop', null, [el('span.lbl', { text: 'Takte' }), barsSeg, el('button.btn.sm', { text: '×2 kopieren', onclick: () => { SP.seq.doubleBars(); refresh(); } }), qSeg, metro]),
+          el('div.seqtop', null, [
+            el('button.btn.sm', { text: 'Quantisieren', onclick: () => { SP.seq.quantizeAll(); renderSteps(); } }),
+            el('button.btn.sm', { text: 'Pad entfernen', onclick: () => { SP.seq.clearPadInPattern(SP.state.bank, SP.state.pad); refresh(); } }),
+            confirmBtn('Pattern leeren', () => { SP.seq.clearPattern(); refresh(); }),
+            el('span.sep'),
+            el('button.btn.sm', { text: 'WAV-Export', onclick: () => SP.seq.exportWav() }),
+            el('button.btn.sm', { text: '→ Pad', title: 'Pattern taktgenau auf gewähltes Pad resamplen', onclick: () => SP.seq.resampleToPad() }),
+          ]),
+        ]),
+      ]),
+      pageRow, steps,
+      el('p.hint', { text: 'REC startet Overdub-Aufnahme im Loop. Im Raster tippen = Step setzen/löschen für die angezeigten Pads. Zeilenname antippen wählt das Pad.' }),
+    );
+    refresh();
+  }
+
+  SP.tabs.register({ id: 'seq', label: 'SEQUENCER', order: 20, render, onShow: refresh });
+  SP.bus.on('ui:frame', (t) => {
+    if (!root || root.classList.contains('hidden')) return;
+    const step = Math.floor(t / SP.C.STEP), pg = Math.floor(step / 16), col = step % 16;
+    if (follow && pg !== page && pg < pat().bars) { page = pg; renderPages(); renderSteps(); }
+    if (col === lastCol) return;
+    steps.querySelectorAll('.st.ph').forEach((n) => n.classList.remove('ph'));
+    if (pg === page) steps.querySelectorAll('[data-col="' + col + '"]').forEach((n) => n.classList.add('ph'));
+    lastCol = col;
+  });
+  SP.bus.on('seq:state', (s) => { if (!s.playing && steps) { steps.querySelectorAll('.st.ph').forEach((n) => n.classList.remove('ph')); if (root) refresh(); } });
+  SP.bus.on('pad:selected', () => root && renderSteps());
+  SP.bus.on('project:loaded', refresh);
+  SP.bus.on('project:changed', (w) => { if (w === 'undo' || (w === 'pattern' && SP.seq.recording)) refresh(); });
+})();
+
+/* ---- js/54-ui-project.js ---- */
+/* =====================================================================
+ * DUSTBOX – Tab „Projekt“: Name, Speichern, Laden, Neu, Speicherinfo
+ * ===================================================================== */
+(function () {
+  'use strict';
+  const SP = window.SP;
+  const { el, confirmBtn } = SP.ui;
+  let root, list, nameIn, info;
+
+  async function refreshList() {
+    if (!root) return;
+    list.innerHTML = '';
+    if (!SP.storage.available) { list.append(el('p.note', { text: 'Lokaler Speicher ist in dieser Ansicht nicht verfügbar.' })); return; }
+    let items = [];
+    try { items = await SP.storage.list(); } catch (e) { list.append(el('p.note', { text: 'Speicher nicht lesbar.' })); return; }
+    if (!items.length) list.append(el('p.note', { text: 'Noch keine gespeicherten Projekte.' }));
+    items.forEach((it) => {
+      const cur = it.id === SP.state.project.id;
+      list.append(el('div.it' + (cur ? '.cur' : ''), null, [
+        el('span.nm', { text: it.name }),
+        el('span.hint', { text: new Date(it.modified).toLocaleString('de-CH', { dateStyle: 'short', timeStyle: 'short' }) }),
+        cur ? el('span.hint', { text: 'offen' }) : el('button.btn.sm', { text: 'Laden', onclick: async () => {
+          await SP.storage.saveProject().catch(() => {});
+          await SP.storage.loadProject(it.id); SP.toast('Geladen: ' + it.name); refresh();
+        } }),
+        cur ? null : confirmBtn('Löschen', async () => { await SP.storage.deleteProject(it.id); refreshList(); }),
+      ]));
+    });
+    const est = await SP.storage.estimate();
+    info.textContent = est ? 'Belegt: ' + (est.usage / 1048576).toFixed(1) + ' MB' + (est.quota ? ' von ca. ' + Math.round(est.quota / 1048576) + ' MB' : '') : '';
+  }
+
+  function refresh() { if (!root) return; nameIn.value = SP.state.project.name; refreshList(); }
+
+  function render(pane) {
+    root = pane;
+    nameIn = el('input.txt', { type: 'text', 'aria-label': 'Projektname', style: 'flex:1', onchange: (e) => { SP.state.project.name = e.target.value.trim() || 'Ohne Titel'; SP.changed('name'); refreshList(); } });
+    list = el('div.plist'); info = el('p.hint');
+    pane.append(el('div.cols2', null, [
+      el('div', null, [
+        el('div.lbl', { text: 'Aktuelles Projekt (speichert automatisch)' }),
+        el('div.row', { style: 'margin-top:6px' }, [nameIn,
+          el('button.btn', { text: 'Speichern', onclick: async () => { try { await SP.storage.saveProject(); SP.toast('Gespeichert'); refreshList(); } catch (e) { SP.toast('Speichern fehlgeschlagen'); } } })]),
+        el('div.row', { style: 'margin-top:8px' }, [
+          el('button.btn.sm', { text: 'Neues Projekt', onclick: async () => {
+            await SP.storage.saveProject().catch(() => {});
+            SP.seq.stop(); SP.state.project = SP.model.newProject(); SP.state.bank = 0; SP.state.pad = 0; SP.state.pattern = 0;
+            SP.history.clear(); SP.bus.emit('project:loaded'); SP.changed('new'); refresh();
+          } }),
+          el('button.btn.sm', { text: 'Als Kopie', onclick: async () => {
+            const p = SP.util.deepClone(SP.state.project); p.id = SP.util.uid(); p.name += ' (Kopie)'; p.created = Date.now();
+            SP.state.project = p; SP.bus.emit('project:loaded'); SP.changed('copy'); refresh();
+          } }),
+        ]),
+        list, info,
+      ]),
+      el('div.note', { html:
+        '<b>So funktioniert DUSTBOX</b><br>Pad antippen = spielen und auswählen. <b>SAMPLE</b> nimmt vom Eingang auf, <b>RESAMPLE</b> den eigenen Ausgang. ' +
+        'Beides landet auf dem gewählten Pad, Stille wird automatisch getrimmt. Erneut drücken stoppt die Aufnahme.<br><br>' +
+        '<b>Busse:</b> Im PAD-Tab wählst du pro Pad DRY, BUS 1 oder BUS 2. Rechts wählst du pro Bus einen Effekt.<br><br>' +
+        '<b>Speicher:</b> Projekte liegen lokal in diesem Browser. Für Sicherungen nutze den WAV-Export.<br><br>' +
+        'Version ' + SP.VERSION + ' · Modus: ' + (SP.host === 'artifact' ? 'Vorschau im Claude-Artifact (ohne Mikro, Export als ZIP)' : 'Web-App'),
+      }),
+    ]));
+    refresh();
+  }
+
+  SP.tabs.register({ id: 'project', label: 'PROJEKT', order: 90, render, onShow: refresh });
+  SP.bus.on('project:loaded', refresh);
+})();
+
+/* ---- js/60-demo-kit.js ---- */
+/* =====================================================================
+ * DUSTBOX – Demo-Kit (Beispiel-Modul)
+ * Synthetisiert beim allerersten Start ein kleines Kit auf Bank A plus
+ * ein Beispiel-Pattern, damit sofort etwas spielbar ist.
+ * Zeigt nebenbei, wie ein Modul aufgebaut ist: SP.modules.register({...})
+ * ===================================================================== */
+(function () {
+  'use strict';
+  const SP = window.SP;
+  const SR = 44100;
+
+  async function synth(sec, build) {
+    const off = new OfflineAudioContext(2, Math.ceil(sec * SR), SR);
+    build(off, off.destination);
+    return off.startRendering();
+  }
+  function noiseBuf(ctx, sec) {
+    const b = ctx.createBuffer(1, Math.ceil(sec * ctx.sampleRate), ctx.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b;
+  }
+  function env(ctx, g, a, peak, decay, t) {
+    t = t || 0; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + decay);
+  }
+
+  const KIT = [
+    ['Kick', 0.6, (c, o) => { const s = c.createOscillator(), g = c.createGain(); s.frequency.setValueAtTime(130, 0); s.frequency.exponentialRampToValueAtTime(42, 0.12); env(c, g, 0.002, 1, 0.45); s.connect(g); g.connect(o); s.start(); }],
+    ['Snare', 0.4, (c, o) => {
+      const n = c.createBufferSource(); n.buffer = noiseBuf(c, 0.4); const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2200; f.Q.value = 0.7;
+      const g = c.createGain(); env(c, g, 0.001, 0.8, 0.22); n.connect(f); f.connect(g); g.connect(o); n.start();
+      const s = c.createOscillator(), g2 = c.createGain(); s.frequency.value = 190; env(c, g2, 0.001, 0.5, 0.1); s.connect(g2); g2.connect(o); s.start();
+    }],
+    ['Hat', 0.12, (c, o) => { const n = c.createBufferSource(); n.buffer = noiseBuf(c, 0.12); const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 7500; const g = c.createGain(); env(c, g, 0.001, 0.5, 0.06); n.connect(f); f.connect(g); g.connect(o); n.start(); }],
+    ['Open Hat', 0.5, (c, o) => { const n = c.createBufferSource(); n.buffer = noiseBuf(c, 0.5); const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 6500; const g = c.createGain(); env(c, g, 0.002, 0.4, 0.38); n.connect(f); f.connect(g); g.connect(o); n.start(); }],
+    ['Clap', 0.35, (c, o) => {
+      const n = c.createBufferSource(); n.buffer = noiseBuf(c, 0.35); const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1400; f.Q.value = 1.2; const g = c.createGain();
+      g.gain.setValueAtTime(0.0001, 0); [0, 0.012, 0.024].forEach((t) => { g.gain.setValueAtTime(0.8, t); g.gain.exponentialRampToValueAtTime(0.1, t + 0.01); });
+      g.gain.setValueAtTime(0.6, 0.036); g.gain.exponentialRampToValueAtTime(0.0001, 0.3); n.connect(f); f.connect(g); g.connect(o); n.start();
+    }],
+    ['Rim', 0.1, (c, o) => { const s = c.createOscillator(), g = c.createGain(); s.type = 'square'; s.frequency.value = 1700; env(c, g, 0.001, 0.4, 0.04); s.connect(g); g.connect(o); s.start(); }],
+    ['Sub C', 1.2, (c, o) => { const s = c.createOscillator(), g = c.createGain(); s.frequency.value = 65.4; env(c, g, 0.005, 0.8, 1.1); s.connect(g); g.connect(o); s.start(); }],
+    ['Chord Cm9', 2.2, (c, o) => {
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2200; lp.connect(o);
+      [261.6, 311.1, 392, 466.2, 587.3].forEach((f, i) => {
+        const s = c.createOscillator(), g = c.createGain(); s.type = i % 2 ? 'triangle' : 'sawtooth'; s.frequency.value = f; s.detune.value = (i - 2) * 4;
+        env(c, g, 0.02, 0.09, 2.1); s.connect(g); g.connect(lp); s.start();
+      });
+    }],
+  ];
+  // Pattern: Boom-Bap-Grundgerüst, 1 Takt, Event-Format {t,b,p,d}
+  const S = 24, DEMO = [
+    [0, 0], [10 * S, 0], [11 * S, 0], [4 * S, 1], [12 * S, 1],
+    ...[0, 2, 4, 6, 8, 10, 12].map((s) => [s * S, 2]), [14 * S, 3], [0, 7],
+  ];
+
+  SP.modules.register({
+    id: 'demo-kit',
+    async init() {
+      const P = SP.state.project;
+      const empty = P.banks.every((b) => b.pads.every((p) => !p.sampleId));
+      if (!empty || P._demoDone) return;
+      try {
+        for (let i = 0; i < KIT.length; i++) {
+          const [name, sec, fn] = KIT[i];
+          const buf = await synth(sec, fn);
+          SP.samples.assign(0, i, SP.samples.add(buf, name), i === 7 ? { vol: 0.7 } : (i === 2 || i === 3 ? { muteGroup: 1, vol: 0.6 } : {}));
+        }
+        P.patterns[0].events = DEMO.map(([t, p]) => ({ t, b: 0, p, d: p === 7 ? 4 * 96 : 0 }));
+        P.buses[0] = { fx: 'vinyl', on: true, params: {} };
+        P.name = 'Demo';
+        P._demoDone = true;
+        SP.bus.emit('project:loaded'); SP.changed('demo');
+        SP.toast('Demo-Kit auf Bank A geladen');
+      } catch (e) { console.warn('Demo-Kit', e); }
+    },
+  });
+})();
+
+/* ---- js/99-main.js ---- */
+/* =====================================================================
+ * DUSTBOX – Start
+ * 1. Speicher öffnen  2. letztes Projekt laden  3. UI montieren
+ * 4. alle registrierten Module initialisieren  5. Offline-Cache (PWA)
+ * ===================================================================== */
+(function () {
+  'use strict';
+  const SP = window.SP;
+
+  async function boot() {
+    await SP.storage.init();
+    const last = SP.storage.lastId();
+    if (last && SP.storage.available) {
+      try { await SP.storage.loadProject(last); } catch (e) { console.warn('Letztes Projekt nicht ladbar', e); }
+    }
+    SP.fixBusFx(SP.state.project);
+    SP.ui.mount(document.getElementById('app'));
+    for (const m of SP.modules.all()) {
+      try { await m.init(SP); } catch (e) { console.error('Modul ' + m.id, e); }
+    }
+    if (SP.storage.available) SP.storage.gc().catch(() => {});
+
+    if (SP.host === 'web' && 'serviceWorker' in navigator && location.protocol === 'https:') {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+    // Tastatur (Magic Keyboard): Leertaste = Play/Stop, Z = Undo
+    window.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+      if (e.code === 'Space') { e.preventDefault(); SP.seq.toggle(); }
+      if ((e.metaKey || e.ctrlKey) && e.key === 'z') { e.preventDefault(); SP.history.undo(); }
+    });
+    window.SP_READY = true;
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
+
+</script>
+</body>
+</html>
