@@ -9,6 +9,26 @@
 <meta name="apple-mobile-web-app-title" content="DUSTBOX">
 <meta name="theme-color" content="#aed2ea">
 <title>DUSTBOX Sampler</title>
+<script>
+/* Theme vor dem ersten Zeichnen setzen, damit nichts hell aufblitzt.
+   Auswahl: dark (Standard) | light | auto (folgt der Geräteeinstellung) */
+(function () {
+  var KEY = 'dustbox.skin', root = document.documentElement, mq = window.matchMedia('(prefers-color-scheme: dark)');
+  var choice = 'dark';
+  try { var v = localStorage.getItem(KEY); if (v === 'light' || v === 'auto') choice = v; } catch (e) {}
+  function apply() {
+    var dark = choice === 'dark' || (choice === 'auto' && mq.matches);
+    root.setAttribute('data-skin', dark ? 'dark' : 'light');
+    document.querySelector('meta[name=theme-color]').setAttribute('content', dark ? '#1d2c3a' : '#aed2ea');
+  }
+  if (mq.addEventListener) mq.addEventListener('change', apply);
+  window.DUSTBOX_SKIN = {
+    get: function () { return choice; },
+    set: function (v) { choice = v; try { localStorage.setItem(KEY, v); } catch (e) {} apply(); }
+  };
+  apply();
+})();
+</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -23,8 +43,8 @@
    TYPE: Archivo für Beschriftung, Share Tech Mono nur im Display
    LAYOUT: links Display+Transport, Mitte Pads, rechts FX-Busse, unten Editor-Schublade
 
-   Themes: Alle Farben hängen an den Variablen in :root. Für ein neues Theme
-   reicht ein zweiter Variablenblock (z. B. :root[data-skin=dark]). */
+   Themes: Alle Farben hängen an den Variablen in :root. Das dunkle Theme
+   steht am Ende des Stylesheets (data-skin=dark am html-Element). */
 :root {
   color-scheme: light;
   /* Gehäuse */
@@ -117,6 +137,7 @@ button, select, input { font: inherit; color: inherit; }
 .seg .btn:first-child { border-radius: 9px 0 0 9px; border-left-width: 1px; }
 .seg .btn:last-child { border-radius: 0 9px 9px 0; }
 .seg .btn.on { background: linear-gradient(180deg, #2b3b48, var(--cap-dark) 50%, var(--cap-dark-lo)); color: #fff; border-color: #0f171e; --side: #0b1115; }
+.skinsel .seg .btn { flex: none; padding: 0 12px; }
 .transport { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
 .banks { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; }
 .banks .btn { font-size: 15px; }
@@ -256,6 +277,50 @@ select.sel { min-height: 36px; border-radius: 9px; border: 1px solid var(--cap-e
 }
 @media (prefers-reduced-motion: reduce) { .btn.rec.on { animation: none; } .pad.lit { top: 0; } .btn, .pad { transition: none; } }
 
+/* ---------- Dunkles Theme ----------
+   :where() hält die Spezifität niedrig: jede Regel überschreibt genau ihr helles Gegenstück. */
+:root[data-skin=dark] {
+  color-scheme: dark;
+  --body: #233d56; --body-lo: #1d2c3a; --panel: #2d3438; --panel-lo: #262c31;
+  --edge: #414c55; --edge-lo: #56636e;
+  --ink: #edf0ee; --mute: #a3b0ba;
+  --cap: #24272d; --cap-lo: #15171b; --cap-edge: #434a53; --cap-side: #08090b;
+  --cap-on: #303740;
+  --pad: #24282f; --pad-top: #323842; --pad-lo: #1a1d23; --pad-side: #07090c;
+  --b1: #1cb8a4; --b2: #ee4a8e;
+}
+:where(:root[data-skin=dark]) .dev { background: linear-gradient(180deg, #1f2f3e 0%, var(--body) 45%, #27435f 100%); }
+:where(:root[data-skin=dark]) .card { box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 2px 5px rgba(0,0,0,.3); }
+:where(:root[data-skin=dark]) .drawer { box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 2px 5px rgba(0,0,0,.3); }
+:where(:root[data-skin=dark]) .oled { border-color: #8f8468; box-shadow: inset 0 0 18px rgba(80,255,180,.07), inset 0 2px 6px rgba(0,0,0,.8); }
+:where(:root[data-skin=dark]) .wave { border-color: #8f8468; box-shadow: inset 0 2px 6px rgba(0,0,0,.8); }
+:where(:root[data-skin=dark]) .btn { background: linear-gradient(180deg, #2b2f36 0%, #1e2126 45%, var(--cap-lo) 100%); box-shadow: 0 3px 0 var(--side), 0 4px 8px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.1); }
+:where(:root[data-skin=dark]) .btn:active { box-shadow: 0 0 0 var(--side), 0 1px 2px rgba(0,0,0,.5), inset 0 2px 5px rgba(0,0,0,.5); }
+:where(:root[data-skin=dark]) .btn:focus-visible, :where(:root[data-skin=dark]) .pad:focus-visible, :where(:root[data-skin=dark]) .knob:focus-visible { outline-color: #6db3ff; }
+:where(:root[data-skin=dark]) .btn.on { background: linear-gradient(180deg, #3a434d, var(--cap-on) 50%, #272d35); border-color: #77838e; box-shadow: 0 2px 0 var(--side), 0 2px 4px rgba(0,0,0,.4), inset 0 1px 3px rgba(0,0,0,.35); }
+:where(:root[data-skin=dark]) .btn .led { background: radial-gradient(circle at 35% 35%, #6b747d, #3b4249); box-shadow: inset 0 0 2px rgba(0,0,0,.6); }
+:where(:root[data-skin=dark]) .seg .btn.on { background: linear-gradient(180deg, #48586a, #364453 55%, #2c3845); color: #fff; border-color: #e3d6b4; --side: #08090b; }
+:where(:root[data-skin=dark]) .seg .btn.on:not(:first-child) { border-left-width: 1px; }
+:where(:root[data-skin=dark]) .banks .btn.on { background: linear-gradient(180deg, #48586a, #364453 55%, #2c3845); color: #fff; border-color: #e3d6b4; --side: #08090b; }
+:where(:root[data-skin=dark]) .tabs .btn.on { background: linear-gradient(180deg, #48586a, #364453 55%, #2c3845); color: #fff; border-color: #e3d6b4; --side: #08090b; }
+:where(:root[data-skin=dark]) .patgrid .btn.on { background: linear-gradient(180deg, #48586a, #364453 55%, #2c3845); color: #fff; border-color: #e3d6b4; --side: #08090b; }
+:where(:root[data-skin=dark]) .padgrid { background: linear-gradient(180deg, #22374b, #2b4661); box-shadow: inset 0 3px 8px rgba(0,0,0,.45), inset 0 -1px 0 rgba(255,255,255,.08); }
+:where(:root[data-skin=dark]) .pad { box-shadow: 0 5px 0 var(--pad-side), 0 8px 14px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.12), inset 0 -3px 6px rgba(0,0,0,.35); }
+:where(:root[data-skin=dark]) .pad.empty .nm { color: #7d8893; }
+:where(:root[data-skin=dark]) .knob svg { filter: drop-shadow(0 2px 3px rgba(0,0,0,.55)); }
+:where(:root[data-skin=dark]) .knob .trk { stroke: #566979; }
+:where(:root[data-skin=dark]) .knob .va { stroke: var(--c, #e3d6b4); }
+:where(:root[data-skin=dark]) .knob .cap { fill: #b9cfdc; stroke: #6d8799; }
+:where(:root[data-skin=dark]) .knob .cap-hi { fill: #dceaf1; }
+:where(:root[data-skin=dark]) .knob .ptr { stroke: #13212c; }
+:where(:root[data-skin=dark]) .knob.active .v { color: #5fe6d3; }
+:where(:root[data-skin=dark]) .fxsel .btn.on { background: linear-gradient(180deg, color-mix(in srgb, var(--c) 72%, #101418), color-mix(in srgb, var(--c) 52%, #101418)); border-color: var(--c); --side: color-mix(in srgb, var(--c) 28%, #000); }
+:where(:root[data-skin=dark]) .steps .st { background: linear-gradient(180deg, #3a4752, #44525e); box-shadow: inset 0 2px 3px rgba(0,0,0,.45), 0 1px 0 rgba(255,255,255,.06); }
+:where(:root[data-skin=dark]) .steps .st.q { background: linear-gradient(180deg, #4b5c6a, #566977); }
+:where(:root[data-skin=dark]) .steps .st.on { background: radial-gradient(circle at 40% 30%, color-mix(in srgb, var(--c, #fff) 55%, #fff), var(--c, var(--b0)) 70%); box-shadow: 0 2px 0 color-mix(in srgb, var(--c, #888) 60%, #000), 0 0 10px color-mix(in srgb, var(--c, #fff) 50%, transparent); }
+:where(:root[data-skin=dark]) .plist .it { background: rgba(255,255,255,.05); }
+:where(:root[data-skin=dark]) input.txt { background: #14171b; box-shadow: inset 0 2px 3px rgba(0,0,0,.5); }
+
 </style>
 </head>
 <body>
@@ -271,7 +336,7 @@ select.sel { min-height: 36px; border-radius: 9px; border: 1px solid var(--cap-e
   'use strict';
 
   const SP = (window.SP = window.SP || {});
-  SP.VERSION = '0.2.1';
+  SP.VERSION = '0.3.0';
 
   // ---------- Konstanten -------------------------------------------------
   SP.C = {
@@ -2529,7 +2594,7 @@ select.sel { min-height: 36px; border-radius: 9px; border: 1px solid var(--cap-e
 (function () {
   'use strict';
   const SP = window.SP;
-  const { el, confirmBtn } = SP.ui;
+  const { el, seg, confirmBtn } = SP.ui;
   let root, list, nameIn, info;
 
   async function refreshList() {
@@ -2576,6 +2641,10 @@ select.sel { min-height: 36px; border-radius: 9px; border: 1px solid var(--cap-e
             const p = SP.util.deepClone(SP.state.project); p.id = SP.util.uid(); p.name += ' (Kopie)'; p.created = Date.now();
             SP.state.project = p; SP.bus.emit('project:loaded'); SP.changed('copy'); refresh();
           } }),
+        ]),
+        el('div.row.skinsel', { style: 'margin-top:8px' }, [
+          el('span.lbl', { text: 'Darstellung' }),
+          seg([['dark', 'Dunkel'], ['light', 'Hell'], ['auto', 'Automatisch']], window.DUSTBOX_SKIN.get(), (v) => window.DUSTBOX_SKIN.set(v)),
         ]),
         list, info,
       ]),
